@@ -225,3 +225,12 @@ curl -s -b $JAR_ADMIN -X PUT $BASE/api/login-settings -H 'Content-Type: applicat
 
 echo
 echo "════ نتیجه: $PASS موفق، $FAIL ناموفق ════"
+
+# تضمین exit code — بدون این، CI حتی با تست ناموفق سبز می‌ماند
+if [ "$FAIL" -ne 0 ]; then
+  echo ""
+  echo "❌ $FAIL تست ناموفق — exit 1"
+  exit 1
+fi
+echo "✅ همه تست‌ها موفق"
+exit 0

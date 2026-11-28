@@ -5,6 +5,8 @@
  * قوانین امنیتی:
  *  - رمز مدیر اولیه از ADMIN_PASSWORD (env) خوانده می‌شود؛ اگر تنظیم نشده باشد
  *    تصادفی تولید و در db/.initial-admin-password.txt ذخیره می‌شود (خارج از کد).
+ *  - تنها استثنای بازنویسی رمز کاربر موجود: اگر ADMIN_PASSWORD تنظیم شده باشد
+ *    رمز «مدیر» به‌روز می‌شود (تضمین ورود در CI و smoke)؛ کاربران دمو هرگز.
  *  - رمز کاربران نمایشی از DEMO_USERS_PASSWORD (env) خوانده می‌شود؛ در نبود آن
  *    تصادفی تولید و در db/.initial-demo-passwords.txt ذخیره می‌شود.
  *  - هیچ رمز ثابتی داخل سورس‌کد قرار نمی‌گیرد.
@@ -329,9 +331,12 @@ async function main() {
     const pass = u.demo ? demoPass : adminPass
     const user = await db.user.upsert({
       where: { phone: u.phone },
-      // توجه: در هر اجرای seed فقط کاربران جدید ساخته می‌شوند؛ رمز کاربران موجود
-      // هرگز بازنویسی نمی‌شود تا اجرای seed روی محیط واقعی، دسترسی‌ها را نشکند.
-      update: {},
+      // توجه: رمز کاربران موجود بازنویسی نمی‌شود تا اجرای seed روی محیط واقعی
+      // دسترسی‌ها را نشکند — تنها استثنا: مدیر، فقط وقتی ADMIN_PASSWORD تنظیم شده
+      // باشد (تضمین ورود مدیر برای smoke؛ کاربران دمو هرگز دست‌نخورده می‌مانند).
+      update: u.roles[0] === 'ADMIN' && process.env.ADMIN_PASSWORD
+        ? { passwordHash: hashPassword(process.env.ADMIN_PASSWORD) }
+        : {},
       create: { phone: u.phone, name: u.name, passwordHash: hashPassword(pass), phoneVerified: true },
     })
     for (const r of u.roles) {
