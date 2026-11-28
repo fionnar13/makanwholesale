@@ -5,6 +5,8 @@
  * قوانین امنیتی:
  *  - رمز مدیر اولیه از ADMIN_PASSWORD (env) خوانده می‌شود؛ اگر تنظیم نشده باشد
  *    تصادفی تولید و در db/.initial-admin-password.txt ذخیره می‌شود (خارج از کد).
+ *  - تنها استثنای بازنویسی رمز کاربر موجود: اگر ADMIN_PASSWORD تنظیم شده باشد
+ *    رمز «مدیر» به‌روز می‌شود (تضمین ورود در CI و smoke)؛ کاربران دمو هرگز.
  *  - رمز کاربران نمایشی از DEMO_USERS_PASSWORD (env) خوانده می‌شود؛ در نبود آن
  *    تصادفی تولید و در db/.initial-demo-passwords.txt ذخیره می‌شود.
  *  - هیچ رمز ثابتی داخل سورس‌کد قرار نمی‌گیرد.
@@ -332,9 +334,11 @@ async function main() {
 
     const user = await db.user.upsert({
       where: { phone: u.phone },
+
       update: shouldUpdatePassword 
         ? { passwordHash: hashPassword(pass) } // در CI رمز را بازنویسی کن
         : {}, // در پروداکشن دست نزن
+
       create: { phone: u.phone, name: u.name, passwordHash: hashPassword(pass), phoneVerified: true },
     })
     
@@ -576,3 +580,4 @@ async function main() {
 main()
   .catch(e => { console.error(e); process.exit(1) })
   .finally(() => db.$disconnect())
+
