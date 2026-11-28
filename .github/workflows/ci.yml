@@ -76,6 +76,10 @@ jobs:
       # build بدون ignoreBuildErrors — خطای تایپ جدید CI را قرمز می‌کند
       - name: Build
         run: npm run build
+        
+      # ریست کامل دیتابیس برای پاک کردن داده‌های باقی‌مانده از تست‌های یکپارچه
+      - name: Reset database
+        run: npx prisma db push --force-reset --skip-generate
 
       # داده‌های اولیه برای تست دود (اعداد smoke.sh به seed تازه وابسته‌اند)
       - name: Seed database
