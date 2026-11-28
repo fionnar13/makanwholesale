@@ -330,7 +330,7 @@ async function main() {
   for (const u of users) {
     const pass = u.demo ? demoPass : adminPass
     // در محیط CI یا وقتی متغیرهای محیطی تنظیم شده‌اند، رمز را به‌روزرسانی کن
-    const shouldUpdatePassword = process.env.CI === 'true' || process.env.ADMIN_PASSWORD || process.env.DEMO_USERS_PASSWORD;
+    const shouldUpdatePassword = !!(process.env.ADMIN_PASSWORD || process.env.DEMO_USERS_PASSWORD);
 
     const user = await db.user.upsert({
       where: { phone: u.phone },
