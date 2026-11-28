@@ -329,16 +329,19 @@ async function main() {
 
   for (const u of users) {
     const pass = u.demo ? demoPass : adminPass
+    // در محیط CI یا وقتی متغیرهای محیطی تنظیم شده‌اند، رمز را به‌روزرسانی کن
+    const shouldUpdatePassword = process.env.CI === 'true' || process.env.ADMIN_PASSWORD || process.env.DEMO_USERS_PASSWORD;
+
     const user = await db.user.upsert({
       where: { phone: u.phone },
-      // توجه: رمز کاربران موجود بازنویسی نمی‌شود تا اجرای seed روی محیط واقعی
-      // دسترسی‌ها را نشکند — تنها استثنا: مدیر، فقط وقتی ADMIN_PASSWORD تنظیم شده
-      // باشد (تضمین ورود مدیر برای smoke؛ کاربران دمو هرگز دست‌نخورده می‌مانند).
-      update: u.roles[0] === 'ADMIN' && process.env.ADMIN_PASSWORD
-        ? { passwordHash: hashPassword(process.env.ADMIN_PASSWORD) }
-        : {},
+
+      update: shouldUpdatePassword 
+        ? { passwordHash: hashPassword(pass) } // در CI رمز را بازنویسی کن
+        : {}, // در پروداکشن دست نزن
+
       create: { phone: u.phone, name: u.name, passwordHash: hashPassword(pass), phoneVerified: true },
     })
+    
     for (const r of u.roles) {
       await db.userRole.upsert({
         where: { userId_roleId: { userId: user.id, roleId: roleIdByName[r] } },
