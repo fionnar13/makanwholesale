@@ -8,8 +8,8 @@
  *  - تنها استثنای بازنویسی رمز کاربر موجود: اگر ADMIN_PASSWORD تنظیم شده باشد
  *    رمز «مدیر» به‌روز می‌شود (تضمین ورود در CI و smoke)؛ کاربران دمو هرگز.
  *  - رمز کاربران نمایشی از DEMO_USERS_PASSWORD (env) خوانده می‌شود؛ در نبود آن
- *    تصادفی تولید و در db/.initial-demo-passwords.txt ذخیره می‌شود.
- *  - هیچ رمز ثابتی داخل سورس‌کد قرار نمی‌گیرد.
+ *    رمز ثابت دمو «Demo#1404» به کار می‌رود (اکانت‌های نمایشی — فایل رمز ندارند).
+ *  - هیچ رمز مدیریتی ثابتی داخل سورس‌کد قرار نمی‌گیرد (رمز ثابت دمو تنها استثناست).
  */
 import 'dotenv/config' // خواندن .env — سازگار با هر روش اجرا (npx prisma db seed / tsx / bun)؛ متغیرهای محیطی واقعی اولویت دارند
 import { PrismaClient } from '@prisma/client'
@@ -304,14 +304,11 @@ async function main() {
     }
   }
 
-  // ۲) کاربران — رمزها از env یا تصادفی + ذخیره در فایل محلی
+  // ۲) کاربران — رمز مدیر از env یا تصادفی؛ رمز دموها از env یا پیش‌فرض ثابت دمو
   const adminPass = process.env.ADMIN_PASSWORD || genPassword()
-  const demoPass = process.env.DEMO_USERS_PASSWORD || genPassword()
+  const demoPass = process.env.DEMO_USERS_PASSWORD || 'Demo#1404'
   if (!process.env.ADMIN_PASSWORD) {
     writeSecretFile('.initial-admin-password.txt', adminPass)
-  }
-  if (!process.env.DEMO_USERS_PASSWORD) {
-    writeSecretFile('.initial-demo-passwords.txt', demoPass)
   }
 
   const users: Array<{ phone: string; name: string; roles: string[]; demo?: boolean }> = [
@@ -329,19 +326,18 @@ async function main() {
 
   for (const u of users) {
     const pass = u.demo ? demoPass : adminPass
-    // در محیط CI یا وقتی متغیرهای محیطی تنظیم شده‌اند، رمز را به‌روزرسانی کن
-    const shouldUpdatePassword = process.env.CI === 'true' || process.env.ADMIN_PASSWORD || process.env.DEMO_USERS_PASSWORD;
-
     const user = await db.user.upsert({
       where: { phone: u.phone },
-
-      update: shouldUpdatePassword 
-        ? { passwordHash: hashPassword(pass) } // در CI رمز را بازنویسی کن
-        : {}, // در پروداکشن دست نزن
-
+      // توجه: رمز کاربران موجود بازنویسی نمی‌شود تا اجرای seed روی محیط واقعی
+      // دسترسی‌ها را نشکند — تنها استثنا: مدیر، فقط وقتی ADMIN_PASSWORD تنظیم شده
+      // باشد (تضمین ورود مدیر برای smoke؛ کاربران دمو هرگز دست‌نخورده می‌مانند).
+      // عمداً هیچ منطقی وابسته به CI (process.env.CI) وجود ندارد — رفتار seed
+      // باید در CI و لوکال و پروداکشن یکسان و فقط تابع env های صریح باشد.
+      update: u.roles[0] === 'ADMIN' && process.env.ADMIN_PASSWORD
+        ? { passwordHash: hashPassword(process.env.ADMIN_PASSWORD) }
+        : {},
       create: { phone: u.phone, name: u.name, passwordHash: hashPassword(pass), phoneVerified: true },
     })
-    
     for (const r of u.roles) {
       await db.userRole.upsert({
         where: { userId_roleId: { userId: user.id, roleId: roleIdByName[r] } },
@@ -580,4 +576,3 @@ async function main() {
 main()
   .catch(e => { console.error(e); process.exit(1) })
   .finally(() => db.$disconnect())
-

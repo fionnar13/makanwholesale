@@ -6,7 +6,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 'feat/**']
+    branches: [main, 'feat/**', 'fix/**']
   pull_request:
     branches: [main]
 
@@ -18,8 +18,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/makan_test
       DIRECT_URL: postgresql://postgres:postgres@localhost:5432/makan_test
-      ADMIN_PASSWORD: Admin#1404        # رمزهای مورد انتظار smoke.sh
-      DEMO_USERS_PASSWORD: Demo#1404
+      ADMIN_PASSWORD: Admin#1404        # رمز مدیر برای seed/smoke — رمز دموها از پیش‌فرض خود seed می‌آید (Demo#1404)
 
     # PostgreSQL موقت برای تست‌های یکپارچه و smoke — پس از پایان job از بین می‌رود
     services:
