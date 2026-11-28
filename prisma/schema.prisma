@@ -464,8 +464,25 @@ model Invoice {
   issuedAt   DateTime  @default(now())
   note       String?
   order      Order?    @relation(fields: [orderId], references: [id])
+  logs       InvoiceDeliveryLog[]
 
   @@index([customerId])
+}
+
+// تاریخچهٔ ارسال فاکتور — هر رویداد ارسال (تلگرام/چاپ/PDF) یک ردیف SENT یا FAILED
+// کانال‌های RUBIKA و GMAIL برای آینده رزرو شده‌اند؛ MVP فقط TELEGRAM را ارسال می‌کند
+model InvoiceDeliveryLog {
+  id        String   @id @default(cuid())
+  invoiceId String
+  channel   String   // TELEGRAM | PRINT | PDF | (رزرو: RUBIKA | GMAIL)
+  status    String   // SENT | FAILED
+  error     String?  // متن خطا در صورت FAILED
+  chatId    String?  // مقصد تلگرام (وقتی مرتبط)
+  sentById  String?  // کاربر ارسال‌کننده
+  createdAt DateTime @default(now())
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId, createdAt])
 }
 
 // دفتر مشتری — amountRls علامت‌دار: بدهی (+) / کاهش بدهی (−)
