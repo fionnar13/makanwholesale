@@ -12,12 +12,11 @@
 //   ۳) صدور فاکتور + ثبت بدهی در دفتر مشتری (Ledger INVOICE — فقط همین‌جا)
 import { Prisma } from '@prisma/client'
 import { ApiError } from '@/lib/api'
-import { nextNumber } from '@/lib/numbering'
+import { ensureInvoice } from '@/lib/invoices'
 import { issueStockFEFO, checkLowStock } from '@/lib/inventory'
 import { db } from '@/lib/db'
 import { notifyPermissionCodes } from '@/lib/notify'
 import { emitTelegramEvent } from '@/lib/integrations/telegram'
-import { isOnSpotPayment } from '@/lib/delivery-shared'
 import type { DeliveryActorRole, DeliverySource, DriverPaymentMethod } from '@/lib/delivery-shared'
 
 type Tx = Prisma.TransactionClient
@@ -93,27 +92,16 @@ export async function applyDeliveryEffects(
     note: `خروج فیزیکی بابت سفارش ${order.orderNo}`,
   })
 
-  // ۳) فاکتور + ثبت بدهی در دفتر مشتری — سند INVOICE فقط و فقط همین‌جا ثبت می‌شود
-  const invoiceNo = await nextNumber(tx, 'INV')
-  const invoiceStatus: 'PAID' | 'ISSUED' =
-    (isOnSpotPayment(opts.paymentMethod) || order.paidAt != null) ? 'PAID' : 'ISSUED'
-  const invoice = await tx.invoice.create({
-    data: {
-      invoiceNo, orderId: order.id, customerId: order.customerId,
-      totalRls: order.totalRls, status: invoiceStatus,
-    },
+  // ۳) فاکتور + ثبت بدهی در دفتر مشتری — نقطهٔ واحد ensureInvoice (فاز ۲ بخش B)
+  // شماره‌گذاری فاکتور از این پس ماهانهٔ MK-YYMM-NNNN است؛ فاکتورهای قدیمی INV- معتبر و دست‌نخورده می‌مانند
+  // اگر پیش‌نمایش DRAFT وجود باشد (مشاهدهٔ فاکتور قبل از تحویل)، همان ردیف و همان شماره قطعی می‌شود — بدون سند دوگانه
+  const ensured = await ensureInvoice(tx, order.id, 'DELIVERY', {
+    paymentMethod: opts.paymentMethod,
+    userId: opts.userId,
   })
-  await tx.customerLedger.create({
-    data: {
-      customerId: order.customerId, entryType: 'INVOICE',
-      amountRls: order.totalRls,
-      refType: 'INVOICE', refId: invoice.id,
-      description: `فاکتور ${invoiceNo} بابت سفارش ${order.orderNo}`,
-      userId: opts.userId,
-    },
-  })
+  const invoiceStatus = ensured.plan.status as 'PAID' | 'ISSUED'
 
-  return { invoiceId: invoice.id, invoiceNo, invoiceStatus }
+  return { invoiceId: ensured.invoice.id, invoiceNo: ensured.invoice.invoiceNo, invoiceStatus }
 }
 
 /**

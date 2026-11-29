@@ -460,7 +460,7 @@ model Invoice {
   orderId    String?   @unique
   customerId String
   totalRls   Int
-  status     String    @default("ISSUED") // ISSUED | PAID | CANCELLED
+  status     String    @default("ISSUED") // DRAFT (پیش‌نمایش قبل از تحویل — فاز ۲ بخش B) | ISSUED | PAID | CANCELLED
   issuedAt   DateTime  @default(now())
   note       String?
   order      Order?    @relation(fields: [orderId], references: [id])
