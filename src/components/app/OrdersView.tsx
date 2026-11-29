@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw, ExternalLink } from 'lucide-react'
 import { toast } from 'sonner'
 import { ORDER_STATUS_LABELS } from '@/lib/format'
 
@@ -245,7 +245,21 @@ function OrderDetailDialog({ orderId, onClose, onChanged, user }: {
               </div>
               <div className="rounded-lg border bg-stone-50 p-3">
                 <div className="text-xs text-muted-foreground">فاکتور</div>
-                {d.invoice ? <span className="font-mono text-xs" dir="ltr">{d.invoice.invoiceNo}</span> : <span className="text-xs text-muted-foreground">صادر نشده (در تحویل صادر می‌شود)</span>}
+                {d.invoice ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs" dir="ltr">{d.invoice.invoiceNo}</span>
+                    <a href={`/orders/${d.id}/invoice`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:underline">
+                      مشاهدهٔ فاکتور <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                ) : ['DELIVERED', 'COMPLETED'].includes(d.status) ? (
+                  // سفارش‌های قدیمی بدون فاکتور — مشاهدهٔ فاکتور، بازسازی را با ensureInvoice انجام می‌دهد
+                  <a href={`/orders/${d.id}/invoice`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:underline">
+                    مشاهدهٔ فاکتور <ExternalLink className="h-3 w-3" />
+                  </a>
+                ) : (
+                  <span className="text-xs text-muted-foreground">صادر نشده (در تحویل صادر می‌شود)</span>
+                )}
               </div>
             </div>
 

@@ -92,6 +92,19 @@ check "خروج فیزیکی: 100-48=52" '52' "$BAL2"
 DEBT=$(curl -s -b $JAR_ADMIN "$BASE/api/customers/$KAVEH_ID" | python3 -c "import sys,json; print(json.load(sys.stdin)['data']['balanceRls'])")
 check "بدهی کاوه = 2 کارتن × 2100000" '4200000' "$DEBT"
 
+say "11.1) فاکتور — HTML قابل چاپ با شمارهٔ ماهانهٔ MK + PDF با فونت embed (فاز ۲ بخش B — ۲ تست جدید)"
+INV_HTML=$(curl -s -b $JAR_ADMIN $BASE/api/orders/$OID/invoice)
+HTML_OK=$(printf '%s' "$INV_HTML" | python3 -c "
+import sys
+h = sys.stdin.read()
+print('HTML-OK' if 'MK-' in h and '@media print' in h else 'HTML-BAD')")
+check "فاکتور HTML: شمارهٔ ماهانهٔ MK + قالب چاپ" 'HTML-OK' "$HTML_OK"
+curl -s -b $JAR_ADMIN "$BASE/api/orders/$OID/invoice/pdf" -o /tmp/smoke-invoice.pdf
+PDF_OK=$(python3 -c "
+b = open('/tmp/smoke-invoice.pdf','rb').read()
+print('PDF-OK' if b[:5] == b'%PDF-' and b.find(b'FontFile2') >= 0 else 'PDF-BAD')")
+check "فاکتور PDF: سرفایل %PDF + فونت Vazirmatn embed" 'PDF-OK' "$PDF_OK"
+
 say "12) سقف اعتبار — سفارش اعتباری بزرگ‌تر از سقف باید رد شود (باقی اعتبار 500م − 100.8م)"
 O5=$(curl -s -b $JAR_ADMIN -X POST $BASE/api/orders -H 'Content-Type: application/json' -d "{\"customerId\":\"$KAVEH_ID\",\"payMethod\":\"CREDIT\",\"items\":[{\"productId\":\"$TOM_ID\",\"unitId\":\"$TOM_BASE_UNIT\",\"qty\":5100}]}")
 check "CREDIT_EXCEEDED 402" 'CREDIT_EXCEEDED' "$O5"
