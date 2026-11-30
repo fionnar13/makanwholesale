@@ -40,6 +40,7 @@ function genPassword(): string {
 const PERMISSIONS: Array<[string, string]> = [
   ['dashboard.view', 'مشاهده داشبورد'],
   ['products.view', 'مشاهده کاتالوگ'],
+  ['products.view.own', 'مشاهده کالاهای شریک تجاری خود'],
   ['products.manage', 'مدیریت کاتالوگ و قیمت‌ها'],
   ['customers.view', 'مشاهده مشتریان'],
   ['customers.manage', 'مدیریت مشتریان و شعب'],
@@ -50,7 +51,9 @@ const PERMISSIONS: Array<[string, string]> = [
   ['orders.confirm', 'تأیید سفارش'],
   ['orders.cancel', 'لغو سفارش'],
   ['orders.creditApprove', 'تأیید اعتبار سفارش'],
+  ['orders.view.own', 'مشاهده سفارش‌های حاوی کالاهای شریک تجاری خود'],
   ['inventory.view', 'مشاهده انبار'],
+  ['inventory.view.own', 'مشاهده موجودی کالاهای شریک تجاری خود'],
   ['inventory.receive', 'ثبت ورود کالا به انبار'],
   ['inventory.adjust', 'تعدیل موجودی'],
   ['inventory.issue', 'ثبت خروج/پیکینگ و تحویل انبار'],
@@ -66,6 +69,7 @@ const PERMISSIONS: Array<[string, string]> = [
   ['visits.view', 'مشاهده بازدیدها'],
   ['visits.manage', 'ثبت بازدید و حضور'],
   ['reports.view', 'مشاهده گزارش‌ها'],
+  ['reports.view.own', 'مشاهده گزارش‌های کالاهای شریک تجاری خود'],
   ['users.manage', 'مدیریت کاربران و نقش‌ها'],
   ['territories.manage', 'مدیریت مناطق فروش'],
   ['audit.view', 'مشاهده Audit Log'],
@@ -86,6 +90,9 @@ const ROLE_PERMS: Record<string, string[]> = {
   SUPPORT: ['dashboard.view','customers.view','orders.view','products.view','messages.use','visits.view'],
   // کاربرانی که با حساب گوگل وارد می‌شوند — حداقل دسترسی: داشبورد، فروشگاه و سفارش‌ها
   ONLINE_USER: ['dashboard.view','products.view','orders.view','messages.use'],
+  // شریک تجاری — فاز ۳ بخش A: فقط «کالاهای خودش» (decisions تأییدشدهٔ فاز ۰)
+  // قاعدهٔ نام‌گذاری هم‌سو با deliveries.view.own — تصمیم ۱ کارفرما
+  PARTNER: ['products.view.own', 'inventory.view.own', 'reports.view.own', 'orders.view.own'],
 }
 
 const ROLES: Array<[string, string]> = [
@@ -100,6 +107,7 @@ const ROLES: Array<[string, string]> = [
   ['DRIVER', 'راننده'],
   ['SUPPORT', 'کاربر پشتیبانی'],
   ['ONLINE_USER', 'کاربر آنلاین (ورود با گوگل)'],
+  ['PARTNER', 'شریک تجاری (تأمین‌کننده کالا)'],
 ]
 
 // ─── کاتالوگ نمونه (۱۶ محصول با تصویر واقعی) — همه با پرچم DEMO_SEED ───
@@ -322,6 +330,7 @@ async function main() {
     { phone: '09120000007', name: 'مهدی قاسمی — مسئول ارسال', roles: ['DISPATCHER'], demo: true },
     { phone: '09120000008', name: 'امیر صادقی — راننده', roles: ['DRIVER'], demo: true },
     { phone: '09120000009', name: 'نگار توکلی — پشتیبانی', roles: ['SUPPORT'], demo: true },
+    { phone: '09120000010', name: 'شرکت بازرگانی نمونه — شریک تجاری', roles: ['PARTNER'], demo: true },
   ]
 
   for (const u of users) {
@@ -433,6 +442,109 @@ async function main() {
     }
   }
   console.log(`   محصولات: ${CATALOG.length} (DEMO_SEED — همگی با تصویر)`)
+
+  // ۶.۵) شریک تجاری پیش‌فرض + شریک دمو + کالاهای دمو — فاز ۳ بخش A
+  // partnerId در MVP nullable می‌ماند؛ این بخش فقط «پر کردن» را تضمین می‌کند.
+  const DEFAULT_PARTNER_ID = 'PRT-DEFAULT-0001'
+  const DEMO_PARTNER_ID = 'PRT-DEMO-0001'
+
+  // الف) Partner پیش‌فرض — به نخستین کاربر ADMIN فعال (همان قاعدهٔ migration داده‌ای
+  // «phase3_partner_backfill»؛ اینجا برای پایگاه تازه که هنگام migration کاربری نداشت)
+  const adminUser = await db.user.findFirst({
+    where: { isActive: true, roles: { some: { role: { name: 'ADMIN' } } } },
+    orderBy: { createdAt: 'asc' },
+  })
+  if (adminUser) {
+    let def = await db.partner.findUnique({ where: { id: DEFAULT_PARTNER_ID } })
+    if (!def) {
+      // اگر شریک دیگری به همین کاربر وصل باشد همان را به‌عنوان پیش‌فرض می‌پذیریم
+      // (قید یکتای userId — سازگار با migration که ON CONFLICT DO NOTHING دارد)
+      def = await db.partner.findUnique({ where: { userId: adminUser.id } })
+      if (!def) {
+        def = await db.partner.create({
+          data: {
+            id: DEFAULT_PARTNER_ID, userId: adminUser.id, businessName: 'Default Partner',
+            notes: 'Partner پیش‌فرض — مالک همهٔ کالاهای بدون شریک (فاز ۳ بخش A)',
+          },
+        })
+      }
+    }
+    // ب) اتصال همهٔ کالاهای بدون شریک به Partner پیش‌فرض — تنها تغییری که روی
+    // داده‌های موجود مجاز است (تصمیم کارفرما)؛ مقدار قبلی partnerId همیشه null است
+    const linked = await db.product.updateMany({
+      where: { partnerId: null },
+      data: { partnerId: def.id },
+    })
+    console.log(`   Partner پیش‌فرض: ${def.businessName} (${def.id}) — کالاهای متصل: ${linked.count}`)
+  }
+
+  // ج) شریک دمو + دو کالای دمو — کاملاً additive: فقط ردیف‌های جدید DEMO_SEED؛
+  // هیچ کاربر یا کالای موجودی تغییر نمی‌کند
+  const partnerUser = await db.user.findUnique({ where: { phone: '09120000010' } })
+  if (partnerUser) {
+    const demoPartner = await db.partner.upsert({
+      where: { id: DEMO_PARTNER_ID },
+      update: {},
+      create: {
+        id: DEMO_PARTNER_ID, userId: partnerUser.id,
+        businessName: 'شرکت بازرگانی نمونه', contactPhone: '09120000010',
+        notes: 'DEMO_SEED — شریک نمایشی برای آزمون داشبورد Partner (فاز ۳)',
+      },
+    })
+    const partnerCatalog: Array<{
+      sku: string; name: string; category: string; desc: string;
+      units: Array<{ name: string; factor: number; isBase?: boolean; price?: number }>
+    }> = [
+      {
+        sku: 'PRT-DMO-001', name: 'رب گوجه‌فرنگی شریک نمونه — قوطی ۸۰۰ گرمی', category: 'رب گوجه‌فرنگی',
+        desc: 'کالای نمایشی متعلق به شریک تجاری دمو (DEMO_SEED) — برای نمایش فیلتر «کالاهای خود» در داشبورد Partner و ستون Partner در کاتالوگ. قابل اصلاح/حذف مدیر.',
+        units: [
+          { name: 'قوطی ۸۰۰ گرمی', factor: 1, isBase: true, price: 88000 },
+          { name: 'کارتن ۲۴ عددی', factor: 24, price: 2050000 },
+        ],
+      },
+      {
+        sku: 'PRT-DMO-002', name: 'سرکه سیب شریک نمونه — بطری ۱ لیتری', category: 'سرکه و آبلیمو',
+        desc: 'کالای نمایشی متعلق به شریک تجاری دمو (DEMO_SEED) — برای نمایش فیلتر «کالاهای خود» در داشبورد Partner و ستون Partner در کاتالوگ. قابل اصلاح/حذف مدیر.',
+        units: [
+          { name: 'بطری ۱ لیتری', factor: 1, isBase: true, price: 65000 },
+          { name: 'کارتن ۱۲ عددی', factor: 12, price: 700000 },
+        ],
+      },
+    ]
+    for (const p of partnerCatalog) {
+      const cat = await db.category.findUnique({ where: { name: p.category } })
+      const prod = await db.product.upsert({
+        where: { sku: p.sku },
+        update: {},
+        create: {
+          sku: p.sku, name: p.name, description: p.desc,
+          categoryId: cat?.id ?? null,
+          baseUnitName: p.units.find(u => u.isBase)!.name,
+          packagingType: 'قوطی', reorderPointBase: 60,
+          partnerId: demoPartner.id,
+          isDemo: true, isActive: true,
+        },
+      })
+      for (const u of p.units) {
+        let unit = await db.productUnit.findFirst({ where: { productId: prod.id, name: u.name } })
+        if (!unit) {
+          unit = await db.productUnit.create({
+            data: { productId: prod.id, name: u.name, factor: u.factor, isBase: !!u.isBase },
+          })
+        }
+        const rule = await db.priceRule.findFirst({
+          where: { productId: prod.id, unitId: unit.id, scope: 'DEFAULT' },
+        })
+        if (!rule && u.price) {
+          await db.priceRule.create({
+            data: { productId: prod.id, unitId: unit.id, scope: 'DEFAULT', priceRls: u.price, minQtyBase: 1, note: seedNote },
+          })
+        }
+      }
+    }
+    console.log(`   Partner دمو: ${demoPartner.businessName} (${demoPartner.id}) — کالاهای دمو: ${partnerCatalog.length}`)
+  }
 
   // ۷) تأمین‌کنندگان نمونه
   const suppliers: Array<[string, string, string]> = [

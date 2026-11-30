@@ -40,6 +40,7 @@ model User {
   auditLogs        AuditLog[]
   deliveryAssignments     DeliveryAssignment[] @relation("DeliveryDriver")
   deliveryAssignmentsMade DeliveryAssignment[] @relation("DeliveryAssigner")
+  partner          Partner?  // فاز ۳ — هر کاربر حداکثر یک پروفایل شریک تجاری (رابطهٔ یک‌به‌یک)
 }
 
 model Role {
@@ -75,6 +76,24 @@ model RolePermission {
   permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
 
   @@id([roleId, permissionId])
+}
+
+// شریک تجاری (تأمین‌کنندهٔ کالا) — فاز ۳ بخش A
+// هر Partner دقیقاً به یک User وصل است (userId یکتا — رابطهٔ یک‌به‌یک) و کالاهای او
+// از طریق Product.partnerId شناسایی می‌شوند. حذف User پروفایل شریک را هم حذف می‌کند
+// (Cascade)؛ حذف Partner فقط partnerId کالاها را null می‌کند (SetNull) — خودِ کالا نمی‌میرد.
+model Partner {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessName String
+  contactPhone String?
+  isActive     Boolean  @default(true)
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  products     Product[]
 }
 
 model Session {
@@ -229,8 +248,11 @@ model Product {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
+  partnerId        String?   // شریک تجاری مالک کالا — nullable در MVP؛ Migration داده‌ای فاز ۳ محصولات موجود را به Partner پیش‌فرض وصل می‌کند
+
   brand    Brand?        @relation(fields: [brandId], references: [id])
   category Category?     @relation(fields: [categoryId], references: [id])
+  partner  Partner?      @relation(fields: [partnerId], references: [id], onDelete: SetNull)
   units    ProductUnit[]
   prices   PriceRule[]
   lots     InventoryLot[]
@@ -240,6 +262,7 @@ model Product {
   ledgerEntries InventoryLedger[]
 
   @@index([name])
+  @@index([partnerId])
 }
 
 model ProductUnit {
@@ -460,7 +483,7 @@ model Invoice {
   orderId    String?   @unique
   customerId String
   totalRls   Int
-  status     String    @default("ISSUED") // DRAFT (پیش‌نمایش قبل از تحویل — فاز ۲ بخش B) | ISSUED | PAID | CANCELLED
+  status     String    @default("ISSUED") // ISSUED | PAID | CANCELLED
   issuedAt   DateTime  @default(now())
   note       String?
   order      Order?    @relation(fields: [orderId], references: [id])
