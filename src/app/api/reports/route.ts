@@ -2,11 +2,13 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { ApiError, handler, ok } from '@/lib/api'
-import { requirePerm } from '@/lib/auth'
+import { requireScopedPerm, partnerProductFilter } from '@/lib/partner-scope'
 
 export async function GET(req: NextRequest) {
   return handler(async () => {
-    await requirePerm(req, 'reports.view')
+    // فاز ۳ بخش B — شریک تجاری (reports.view.own) فقط گزارش کالاهای خودش را می‌بیند
+    const { scope } = await requireScopedPerm(req, 'reports.view', 'reports.view.own')
+    const isPartnerScope = Boolean(scope.partnerId)
     const url = new URL(req.url)
     const type = url.searchParams.get('type') ?? 'sales'
     const groupBy = url.searchParams.get('groupBy') ?? 'day'
@@ -15,8 +17,19 @@ export async function GET(req: NextRequest) {
     const from = url.searchParams.get('from') ? new Date(url.searchParams.get('from')!) : defFrom
     const to = url.searchParams.get('to') ? new Date(url.searchParams.get('to')!) : now
 
+    // برای شریک تجاری فقط «فروش (کالا/روز)» و «موجودی کالاهای خودش» مجاز است؛
+    // سایر انواع/گروه‌بندی‌ها دادهٔ خارج از دامنهٔ شریک را افشا می‌کنند
+    // (مطالبات مشتریان، گروه‌بندی بر اساس مشتری/ویزیتور/منطقه)
+    if (isPartnerScope) {
+      const allowed = type === 'inventory' || (type === 'sales' && ['product', 'day'].includes(groupBy))
+      if (!allowed) {
+        throw new ApiError(403, 'FORBIDDEN_REPORT_TYPE', 'این نوع گزارش یا گروه‌بندی برای شریک تجاری در دسترس نیست')
+      }
+    }
+
     if (type === 'inventory') {
       const balances = await db.inventoryBalance.findMany({
+        where: partnerProductFilter(scope),
         include: {
           product: { select: { name: true, sku: true, baseUnitName: true, reorderPointBase: true } },
           warehouse: { select: { name: true } },
@@ -25,7 +38,11 @@ export async function GET(req: NextRequest) {
       })
       const horizon = new Date(now.getTime() + 90 * 86400000)
       const lots = await db.inventoryLot.findMany({
-        where: { remainingQtyBase: { gt: 0 }, expiresAt: { lt: horizon } },
+        where: {
+          ...partnerProductFilter(scope),
+          remainingQtyBase: { gt: 0 },
+          expiresAt: { lt: horizon },
+        },
         include: { product: { select: { name: true, sku: true } } },
         orderBy: { expiresAt: 'asc' },
       })
@@ -60,7 +77,12 @@ export async function GET(req: NextRequest) {
 
     // sales reports
     const orders = await db.order.findMany({
-      where: { status: { in: ['DELIVERED', 'COMPLETED'] }, createdAt: { gte: from, lte: to } },
+      where: {
+        status: { in: ['DELIVERED', 'COMPLETED'] },
+        createdAt: { gte: from, lte: to },
+        // scoping شریک — فقط سفارش‌های حاوی کالای خودش
+        ...(scope.partnerId ? { items: { some: { product: { partnerId: scope.partnerId } } } } : {}),
+      },
       include: {
         customer: { select: { code: true, shopName: true, territoryId: true } },
         items: { include: { product: { select: { name: true, sku: true } } } },

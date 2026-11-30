@@ -4,11 +4,13 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { handler, ok, parseBody, clientIp } from '@/lib/api'
 import { requirePerm } from '@/lib/auth'
+import { requireScopedPerm } from '@/lib/partner-scope'
 import { createOrder, STATUS_LABELS } from '@/lib/orders'
 
 export async function GET(req: NextRequest) {
   return handler(async () => {
-    const user = await requirePerm(req, 'orders.view')
+    // فاز ۳ بخش B — شریک تجاری (orders.view.own) فقط سفارش‌های حاوی کالای خودش را می‌بیند
+    const { user, scope } = await requireScopedPerm(req, 'orders.view', 'orders.view.own')
     const url = new URL(req.url)
     const status = url.searchParams.get('status')
     const customerId = url.searchParams.get('customerId')
@@ -24,6 +26,8 @@ export async function GET(req: NextRequest) {
         ...(status ? { status } : {}),
         ...(customerId ? { customerId } : {}),
         ...(isFieldSeller ? { OR: [{ visitorId: user.id }, { createdById: user.id }] } : {}),
+        // scoping شریک — سفارش‌هایی که حداقل یک قلم از کالاهای این شریک دارند
+        ...(scope.partnerId ? { items: { some: { product: { partnerId: scope.partnerId } } } } : {}),
         ...(from || to ? { createdAt: { ...(from ? { gte: new Date(from) } : {}), ...(to ? { lte: new Date(to) } : {}) } } : {}),
       },
       include: { customer: { select: { code: true, shopName: true } }, _count: { select: { items: true } } },

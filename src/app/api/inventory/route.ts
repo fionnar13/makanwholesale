@@ -2,12 +2,15 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { handler, ok } from '@/lib/api'
-import { requirePerm } from '@/lib/auth'
+import { requireScopedPerm, partnerProductFilter } from '@/lib/partner-scope'
 import { MOVEMENT_LABELS } from '@/lib/format'
 
 export async function GET(req: NextRequest) {
   return handler(async () => {
-    await requirePerm(req, 'inventory.view')
+    // فاز ۳ بخش B — شریک تجاری (inventory.view.own) فقط موجودی کالاهای خودش را می‌بیند
+    const { scope } = await requireScopedPerm(req, 'inventory.view', 'inventory.view.own')
+    // فیلتر مشترک کالای شریک برای هر سه حالت balances/lots/ledger (تصمیم فاز ۰: شریک به همهٔ انبارها سرریز می‌شود)
+    const partnerFilter = partnerProductFilter(scope)
     const url = new URL(req.url)
     const type = url.searchParams.get('type') ?? 'balances'
     const productId = url.searchParams.get('productId')
@@ -20,6 +23,7 @@ export async function GET(req: NextRequest) {
       const lots = await db.inventoryLot.findMany({
         where: {
           ...(productId ? { productId } : {}),
+          ...partnerFilter,
           remainingQtyBase: { gt: 0 },
         },
         include: {
@@ -45,7 +49,7 @@ export async function GET(req: NextRequest) {
     if (type === 'ledger') {
       const take = Math.min(parseInt(url.searchParams.get('take') ?? '120', 10), 300)
       const rows = await db.inventoryLedger.findMany({
-        where: productId ? { productId } : undefined,
+        where: { ...(productId ? { productId } : {}), ...partnerFilter },
         include: { product: { select: { name: true, sku: true } } },
         orderBy: { createdAt: 'desc' },
         take,
@@ -63,7 +67,7 @@ export async function GET(req: NextRequest) {
 
     // balances (پیش‌فرض)
     const balances = await db.inventoryBalance.findMany({
-      where: productId ? { productId } : undefined,
+      where: { ...(productId ? { productId } : {}), ...partnerFilter },
       include: {
         product: { select: { name: true, sku: true, baseUnitName: true, reorderPointBase: true } },
         warehouse: { select: { name: true } },

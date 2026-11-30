@@ -71,6 +71,7 @@ const PERMISSIONS: Array<[string, string]> = [
   ['reports.view', 'مشاهده گزارش‌ها'],
   ['reports.view.own', 'مشاهده گزارش‌های کالاهای شریک تجاری خود'],
   ['users.manage', 'مدیریت کاربران و نقش‌ها'],
+  ['partners.manage', 'مدیریت شرکای تجاری'], // فاز ۳ بخش B — فهرست/ایجاد/ویرایش شرکا (حذف فقط ADMIN)
   ['territories.manage', 'مدیریت مناطق فروش'],
   ['audit.view', 'مشاهده Audit Log'],
   ['messages.use', 'پیام‌رسانی داخلی'],
@@ -79,7 +80,7 @@ const PERMISSIONS: Array<[string, string]> = [
 // ─── نقش‌ها و مجوزها ───
 const ROLE_PERMS: Record<string, string[]> = {
   ADMIN: PERMISSIONS.map(p => p[0]),
-  SALES_MANAGER: ['dashboard.view','products.view','customers.view','customers.manage','suppliers.view','orders.view','orders.create','orders.confirm','orders.cancel','orders.creditApprove','inventory.view','finance.view','returns.view','returns.manage','deliveries.manage','visits.view','visits.manage','reports.view','messages.use','territories.manage'],
+  SALES_MANAGER: ['dashboard.view','products.view','customers.view','customers.manage','suppliers.view','orders.view','orders.create','orders.confirm','orders.cancel','orders.creditApprove','inventory.view','finance.view','returns.view','returns.manage','deliveries.manage','visits.view','visits.manage','reports.view','messages.use','territories.manage','partners.manage'],
   FINANCE_MANAGER: ['dashboard.view','customers.view','orders.view','inventory.view','finance.view','finance.receipts','finance.payments','reports.view','returns.view','messages.use'],
   WAREHOUSE_MANAGER: ['dashboard.view','products.view','products.manage','inventory.view','inventory.receive','inventory.adjust','inventory.issue','orders.view','returns.view','returns.manage','deliveries.manage','reports.view','messages.use'],
   PURCHASING_OFFICER: ['dashboard.view','products.view','products.manage','suppliers.view','suppliers.manage','inventory.view','inventory.receive','finance.view','messages.use'],
