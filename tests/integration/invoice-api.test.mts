@@ -108,8 +108,8 @@ before(async () => {
     create: { name: `MGR_INV_${SFX}`, label: 'مدیر فاکتور تست', isSystem: false },
   })
   const visRole = await db.role.upsert({
-    where: { name: `VIS_I_${SFX}` }, update: {},
-    create: { name: 'VISITOR', label: 'ویزیتور فاکتور تست', isSystem: false },
+    where: { name: 'VISITOR' }, update: {},
+    create: { name: 'VISITOR', label: 'ویزیتور', isSystem: true },
   })
   for (const code of MANAGER_PERMS) {
     const p = await db.permission.findUnique({ where: { code } })
@@ -192,7 +192,8 @@ after(async () => {
   await db.session.deleteMany({ where: { userId: { in: createdUserIds } } }).catch(() => {})
   await db.userRole.deleteMany({ where: { userId: { in: createdUserIds } } }).catch(() => {})
   await db.user.deleteMany({ where: { id: { in: createdUserIds } } }).catch(() => {})
-  await db.role.deleteMany({ where: { OR: [{ name: `MGR_INV_${SFX}` }, { name: 'VISITOR' }] } }).catch(() => {})
+  // نقش VISITOR مشترک با seed است — هرگز حذف نمی‌شود (policy نقش مشترک: DRIVER در deliveries-api، PARTNER/ADMIN در partb)
+  await db.role.deleteMany({ where: { name: `MGR_INV_${SFX}` } }).catch(() => {})
   await db.product.delete({ where: { id: productId } }).catch(() => {})
   await db.$disconnect()
 })
