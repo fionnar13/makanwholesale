@@ -41,6 +41,7 @@ model User {
   deliveryAssignments     DeliveryAssignment[] @relation("DeliveryDriver")
   deliveryAssignmentsMade DeliveryAssignment[] @relation("DeliveryAssigner")
   partner          Partner?  // فاز ۳ — هر کاربر حداکثر یک پروفایل شریک تجاری (رابطهٔ یک‌به‌یک)
+  stockTransfersCreated StockTransfer[] @relation("StockTransferCreator") // فاز ۳ بخش C — انتقال‌هایی که این کاربر ثبت کرده
 }
 
 model Role {
@@ -260,6 +261,7 @@ model Product {
   orderItems OrderItem[]
   returnItems ReturnItem[]
   ledgerEntries InventoryLedger[]
+  transferItems StockTransferItem[] // فاز ۳ بخش C
 
   @@index([name])
   @@index([partnerId])
@@ -308,8 +310,11 @@ model Warehouse {
   code      String   @unique
   name      String
   isDefault Boolean  @default(false)
+  isActive  Boolean  @default(true) // فاز ۳ بخش C — انبار غیرفعال = بستهٔ نرم؛ مبدأ/مقصد انتقال و مقصد receive جدید نیست
   lots      InventoryLot[]
   balances  InventoryBalance[]
+  transfersOut StockTransfer[] @relation("TransfersOut")
+  transfersIn  StockTransfer[] @relation("TransfersIn")
 }
 
 model InventoryLot {
@@ -323,7 +328,7 @@ model InventoryLot {
   initialQtyBase  Int
   remainingQtyBase Int
   costRls         Int?      // بهای تمام‌شده هر واحد پایه (ریال) — مبنای سود ناخالص تخمینی
-  refType         String?   // RECEIVE | RETURN | SEED | ADJUST
+  refType         String?   // RECEIVE | RETURN | SEED | ADJUST | TRANSFER
   refId           String?
   isDemo          Boolean   @default(false)
   createdAt       DateTime  @default(now())
@@ -369,6 +374,44 @@ model InventoryLedger {
 
   @@index([productId, createdAt])
   @@index([refType, refId])
+}
+
+// انتقال موجودی بین انبارها — فاز ۳ بخش C
+// یک تراکنش اتمیک POSTED (تصمیم کارفرما: بدون DRAFT): کاهش فیزیکی مبدأ با FEFO
+// بدون لمس رزرو + لات آینه در مقصد؛ در Ledger به‌ازای هر لات دو ردیف
+// TRANSFER_OUT/TRANSFER_IN با refType='TRANSFER' ثبت می‌شود.
+// کالای رزروشده و لات منقضی قابل انتقال نیست (INSUFFICIENT_STOCK / EXPIRED_LOT).
+model StockTransfer {
+  id              String   @id @default(cuid())
+  code            String   @unique // TRF-… از nextNumber — الگوی ORD
+  fromWarehouseId String
+  toWarehouseId   String
+  status          String   @default("POSTED") // MVP فقط POSTED اتمیک
+  note            String?
+  createdById     String?  // nullable — قاعدهٔ MVP
+  createdAt       DateTime @default(now())
+
+  fromWarehouse Warehouse @relation("TransfersOut", fields: [fromWarehouseId], references: [id])
+  toWarehouse   Warehouse @relation("TransfersIn", fields: [toWarehouseId], references: [id])
+  createdBy     User?     @relation("StockTransferCreator", fields: [createdById], references: [id])
+  items         StockTransferItem[]
+
+  @@index([createdAt])
+  @@index([fromWarehouseId, createdAt])
+  @@index([toWarehouseId, createdAt])
+}
+
+model StockTransferItem {
+  id         String @id @default(cuid())
+  transferId String
+  productId  String
+  qtyBase    Int // واحد پایه — همیشه مثبت
+
+  transfer StockTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  product  Product       @relation(fields: [productId], references: [id])
+
+  @@index([transferId])
+  @@index([productId])
 }
 
 // ───────────────────────────── Orders (State Machine) ────────────────────────

@@ -57,6 +57,7 @@ const PERMISSIONS: Array<[string, string]> = [
   ['inventory.receive', 'ثبت ورود کالا به انبار'],
   ['inventory.adjust', 'تعدیل موجودی'],
   ['inventory.issue', 'ثبت خروج/پیکینگ و تحویل انبار'],
+  ['inventory.transfer', 'انتقال موجودی بین انبارها'], // فاز ۳ بخش C — تصمیم تأییدشدهٔ فاز ۰ (فقط WAREHOUSE_MANAGER + ADMIN)
   ['finance.view', 'مشاهده اطلاعات مالی'],
   ['finance.receipts', 'ثبت دریافت از مشتری'],
   ['finance.payments', 'ثبت پرداخت به تأمین‌کننده'],
@@ -82,7 +83,7 @@ const ROLE_PERMS: Record<string, string[]> = {
   ADMIN: PERMISSIONS.map(p => p[0]),
   SALES_MANAGER: ['dashboard.view','products.view','customers.view','customers.manage','suppliers.view','orders.view','orders.create','orders.confirm','orders.cancel','orders.creditApprove','inventory.view','finance.view','returns.view','returns.manage','deliveries.manage','visits.view','visits.manage','reports.view','messages.use','territories.manage','partners.manage'],
   FINANCE_MANAGER: ['dashboard.view','customers.view','orders.view','inventory.view','finance.view','finance.receipts','finance.payments','reports.view','returns.view','messages.use'],
-  WAREHOUSE_MANAGER: ['dashboard.view','products.view','products.manage','inventory.view','inventory.receive','inventory.adjust','inventory.issue','orders.view','returns.view','returns.manage','deliveries.manage','reports.view','messages.use'],
+  WAREHOUSE_MANAGER: ['dashboard.view','products.view','products.manage','inventory.view','inventory.receive','inventory.adjust','inventory.issue','inventory.transfer','orders.view','returns.view','returns.manage','deliveries.manage','reports.view','messages.use'],
   PURCHASING_OFFICER: ['dashboard.view','products.view','products.manage','suppliers.view','suppliers.manage','inventory.view','inventory.receive','finance.view','messages.use'],
   VISITOR: ['dashboard.view','products.view','customers.view','orders.view','orders.create','inventory.view','visits.manage','visits.view','finance.receipts','messages.use'],
   ACCOUNTANT: ['dashboard.view','customers.view','orders.view','finance.view','finance.receipts','finance.payments','reports.view','messages.use'],
@@ -370,6 +371,13 @@ async function main() {
     where: { code: 'WH-MAIN' },
     update: {},
     create: { code: 'WH-MAIN', name: 'انبار اصلی بنکداری', isDefault: true },
+  })
+
+  // ۳ب) انبار شعبه — فاز ۳ بخش C: مقصد انتقال بین انبارها (idempotent؛ هرگز پیش‌فرض نمی‌شود — تصمیم تأییدشدهٔ فاز ۰)
+  await db.warehouse.upsert({
+    where: { code: 'WH-BRANCH' },
+    update: {},
+    create: { code: 'WH-BRANCH', name: 'انبار شعبه', isDefault: false },
   })
 
   // ۴) مناطق فروش — بدون حدس GIS؛ ترسیم/ورود رسمی بر عهده مدیر
