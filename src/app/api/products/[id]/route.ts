@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { ApiError, handler, ok, parseBody } from '@/lib/api'
 import { requirePerm } from '@/lib/auth'
+import { requireScopedPerm } from '@/lib/partner-scope'
 import { audit } from '@/lib/audit'
 import { GROUP_LABELS } from '@/lib/format'
 
@@ -11,7 +12,8 @@ type Ctx = { params: Promise<{ id: string }> }
 
 export async function GET(req: NextRequest, ctx: Ctx) {
   return handler(async () => {
-    await requirePerm(req, 'products.view')
+    // فاز ۳ بخش B — شریک تجاری فقط جزئیات کالای خودش را می‌بیند
+    const { scope } = await requireScopedPerm(req, 'products.view', 'products.view.own')
     const { id } = await ctx.params
     const p = await db.product.findUnique({
       where: { id },
@@ -22,7 +24,8 @@ export async function GET(req: NextRequest, ctx: Ctx) {
         prices: { orderBy: { createdAt: 'desc' } },
       },
     })
-    if (!p) throw new ApiError(404, 'NOT_FOUND', 'محصول یافت نشد')
+    // پاسخ ۴۰۴ برای کالای شریک دیگر — بدون افشای وجود آن (همان پیام «یافت نشد»)
+    if (!p || (scope.partnerId && p.partnerId !== scope.partnerId)) throw new ApiError(404, 'NOT_FOUND', 'محصول یافت نشد')
 
     // برچسب‌گذاری scopeهای وابسته به مرجع
     const customerIds = p.prices.filter(r => r.scope === 'CUSTOMER' && r.refId).map(r => r.refId!)

@@ -4,11 +4,13 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { ApiError, handler, ok, parseBody } from '@/lib/api'
 import { requireAuth, requirePerm } from '@/lib/auth'
+import { requireScopedPerm } from '@/lib/partner-scope'
 import { audit } from '@/lib/audit'
 
 export async function GET(req: NextRequest) {
   return handler(async () => {
-    await requirePerm(req, 'products.view')
+    // فاز ۳ بخش B — شریک تجاری (products.view.own) فقط کالاهای خودش را می‌بیند
+    const { scope } = await requireScopedPerm(req, 'products.view', 'products.view.own')
     const url = new URL(req.url)
 
     // meta=1 — فقط دسته‌بندی‌ها و برندها برای فرم‌ها (بدون لیست محصولات)
@@ -31,7 +33,11 @@ export async function GET(req: NextRequest) {
     const wh = await db.warehouse.findFirst({ where: { isDefault: true } })
 
     const products = await db.product.findMany({
-      where: q ? { OR: [{ name: { contains: q } }, { sku: { contains: q } }] } : undefined,
+      where: {
+        // scoping شریک — فیلتر partnerId فقط برای نقش PARTNER اعمال می‌شود (افزودنی؛ تیم داخلی بدون تغییر)
+        ...(scope.partnerId ? { partnerId: scope.partnerId } : {}),
+        ...(q ? { OR: [{ name: { contains: q } }, { sku: { contains: q } }] } : {}),
+      },
       include: {
         brand: { select: { name: true, isConfirmed: true } },
         category: { select: { name: true } },

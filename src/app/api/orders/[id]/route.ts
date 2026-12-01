@@ -3,21 +3,23 @@ import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { ApiError, handler, ok, parseBody, clientIp } from '@/lib/api'
-import { requireAuth, requirePerm } from '@/lib/auth'
+import { requireAuth } from '@/lib/auth'
+import { requireScopedPerm } from '@/lib/partner-scope'
 import { transitionOrder, STATUS_LABELS } from '@/lib/orders'
 
 type Ctx = { params: Promise<{ id: string }> }
 
 export async function GET(req: NextRequest, ctx: Ctx) {
   return handler(async () => {
-    const user = await requirePerm(req, 'orders.view')
+    // فاز ۳ بخش B — شریک تجاری (orders.view.own) فقط جزئیات سفارش‌های حاوی کالای خودش را می‌بیند
+    const { user, scope } = await requireScopedPerm(req, 'orders.view', 'orders.view.own')
     const { id } = await ctx.params
     const o = await db.order.findUnique({
       where: { id },
       include: {
         customer: { select: { id: true, code: true, shopName: true, phone: true, address: true } },
         branch: { select: { id: true, name: true, address: true } },
-        items: { include: { product: { select: { name: true, baseUnitName: true } } } },
+        items: { include: { product: { select: { name: true, baseUnitName: true, partnerId: true } } } },
         events: { orderBy: { createdAt: 'asc' } },
         invoice: true,
         returns: { select: { id: true, returnNo: true, status: true } },
@@ -29,6 +31,11 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     const isFieldSeller = user.permissions.includes('orders.create') && !user.permissions.includes('orders.confirm')
     if (isFieldSeller && o.visitorId !== user.id && o.createdById !== user.id) {
       throw new ApiError(403, 'FORBIDDEN', 'این سفارش متعلق به شما نیست')
+    }
+
+    // شریک تجاری فقط سفارش‌های حاوی حداقل یک قلم از کالاهای خودش را می‌بیند (فاز ۳ بخش B)
+    if (scope.partnerId && !o.items.some(i => i.product.partnerId === scope.partnerId)) {
+      throw new ApiError(403, 'FORBIDDEN', 'شما به این سفارش دسترسی ندارید')
     }
 
     const userIds = [...new Set([o.createdById, o.visitorId, o.driverId, ...o.events.map(e => e.userId)].filter((u): u is string => !!u))]

@@ -139,6 +139,17 @@ export async function requirePerm(req: NextRequest, ...codes: string[]): Promise
   return user
 }
 
+// مانند requirePerm اما «حداقل یکی» از مجوزها کافی است — برای مسیرهای scoped
+// (فاز ۳ بخش B: مجوز کامل برای تیم داخلی مثل products.view و مجوز own برای
+// شریک تجاری مثل products.view.own روی یک مسیر مشترک)
+export async function requireAnyPerm(req: NextRequest, ...codes: string[]): Promise<SessionUser> {
+  const user = await requireAuth(req)
+  if (!codes.some(c => user.permissions.includes(c))) {
+    throw new ApiError(403, 'FORBIDDEN', 'دسترسی لازم برای این عملیات را ندارید', { need: codes.join(' | ') })
+  }
+  return user
+}
+
 export async function recordLogin(userId: string, ip: string) {
   await db.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } })
 }
