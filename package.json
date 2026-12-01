@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "npm run test:unit",
     "test:unit": "node --import tsx --test tests/unit/*.test.mts",
-    "test:integration": "node --import tsx --test tests/integration/*.test.mts",
+    "test:integration": "node --import tsx --test --test-concurrency=1 tests/integration/*.test.mts",
     "test:all": "npm run test:unit && npm run test:integration",
     "smoke": "bash scripts/smoke.sh",
     "db:push": "prisma db push --accept-data-loss",
