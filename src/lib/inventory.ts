@@ -219,6 +219,59 @@ export async function adjustStock(
   })
 }
 
+// ─── انتقال بین انبارها — فاز ۳ بخش C ───
+
+// ورودی خالص لات برای تقسیم FEFO (بدون تایپ Prisma — تست hermetic)
+export type FefoLotInput = {
+  id: string
+  lotNo: string
+  remainingQtyBase: number
+  expiresAt: Date | null
+  createdAt: Date
+  producedAt?: Date | null
+  costRls?: number | null
+  supplierId?: string | null
+}
+
+export type FefoAllocation = { lot: FefoLotInput; takeQtyBase: number }
+
+export type FefoSplitResult = {
+  allocations: FefoAllocation[]
+  shortfallBase: number // >0 یعنی مقدار تأمین‌نشده — مبنای خطا در transferStock
+  expiredRemainingBase: number // مجموع باقی‌ماندهٔ لات‌های منقضی — اگر کمبود را پوشش دهد، خطا EXPIRED_LOT است
+}
+
+/**
+ * تقسیم FEFO برای انتقال بین انبارها — تصمیم تأییدشدهٔ کارفرما: لات منقضی (expiresAt < now)
+ * کاندید انتقال نیست؛ اگر کمبود فقط به‌خاطر لات‌های منقضی باشد، caller خطای EXPIRED_LOT می‌دهد،
+ * وگرنه INSUFFICIENT_STOCK. ترتیب دقیقاً مطابق issueStockFEFO: انقضای نزدیک‌تر اول، لات بی‌انقضا
+ * در انتها (NULLS LAST)، هم‌انقضا قدیمی‌ترِ createdAt اول.
+ * خالص و بدون I/O — فقط عدد برمی‌گرداند؛ تصمیم خطا با caller است.
+ */
+export function splitFefo(lots: FefoLotInput[], qtyBase: number, now: Date): FefoSplitResult {
+  const eligible = lots
+    .filter(l => l.remainingQtyBase > 0 && (!l.expiresAt || l.expiresAt.getTime() >= now.getTime()))
+    .sort((a, b) => {
+      const ae = a.expiresAt ? a.expiresAt.getTime() : Infinity
+      const be = b.expiresAt ? b.expiresAt.getTime() : Infinity
+      if (ae !== be) return ae - be
+      return a.createdAt.getTime() - b.createdAt.getTime()
+    })
+  const expiredRemainingBase = lots
+    .filter(l => l.remainingQtyBase > 0 && l.expiresAt && l.expiresAt.getTime() < now.getTime())
+    .reduce((s, l) => s + l.remainingQtyBase, 0)
+
+  const allocations: FefoAllocation[] = []
+  let remaining = qtyBase
+  for (const lot of eligible) {
+    if (remaining <= 0) break
+    const take = Math.min(lot.remainingQtyBase, remaining)
+    allocations.push({ lot, takeQtyBase: take })
+    remaining -= take
+  }
+  return { allocations, shortfallBase: Math.max(remaining, 0), expiredRemainingBase }
+}
+
 // مانده حساب مشتری از Ledger مالی
 export async function customerBalance(tx: Tx | PrismaClient, customerId: string): Promise<number> {
   const agg = await tx.customerLedger.aggregate({
