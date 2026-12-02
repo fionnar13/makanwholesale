@@ -25,6 +25,8 @@ export async function POST(req: NextRequest) {
     if (!product) throw new ApiError(404, 'NOT_FOUND', 'کالا یافت نشد')
     const wh = await db.warehouse.findUnique({ where: { id: body.warehouseId } })
     if (!wh) throw new ApiError(404, 'NOT_FOUND', 'انبار یافت نشد')
+    // فاز ۳ بخش C — انبار غیرفعال = بستهٔ نرم؛ ورود کالای جدید مجاز نیست (تصمیم تأییدشدهٔ فاز ۰)
+    if (!wh.isActive) throw new ApiError(409, 'WAREHOUSE_INACTIVE', 'انبار غیرفعال است؛ ورود کالا مجاز نیست')
 
     const lot = await db.$transaction(async tx => {
       return receiveStock(tx, {

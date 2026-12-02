@@ -190,3 +190,60 @@ test('قرارداد seed — مجوز inventory.transfer فقط برای WAREHO
   const branchLine = seed.split('\n').find(l => l.includes("code: 'WH-BRANCH'") && l.includes('create:'))
   assert.ok(branchLine && branchLine.includes('isDefault: false'))
 })
+
+// ─── ۳) c2 — مرز انقضا و پوشش جزئی (additive) ───
+
+test('splitFefo — مرز انقضا: expiresAt دقیقاً برابر now کاندید انتقال است (>= now)', () => {
+  const lots = [mkLot('L-edge', 'LOT-EDGE', 10, D('2026-12-01T10:00:00Z'), '2026-11-01T00:00:00Z')] // == NOW
+  const r = splitFefo(lots, 10, NOW)
+  assert.equal(r.allocations.length, 1)
+  assert.equal(r.allocations[0].takeQtyBase, 10)
+  assert.equal(r.shortfallBase, 0)
+  assert.equal(r.expiredRemainingBase, 0, 'در مرز، لات منقضی محسوب نمی‌شود')
+})
+
+test('splitFefo — پوشش جزئی: لات منقضی کمتر از کمبود است → مبنای INSUFFICIENT_STOCK نه EXPIRED_LOT', () => {
+  const lots = [
+    mkLot('L-exp', 'LOT-EXP', 3, D('2026-11-20'), '2026-10-01T00:00:00Z'), // منقضی — فقط ۳ واحد
+    mkLot('L-ok', 'LOT-OK', 5, D('2027-01-01'), '2026-10-02T00:00:00Z'),
+  ]
+  const r = splitFefo(lots, 10, NOW)
+  assert.equal(r.shortfallBase, 5)
+  assert.equal(r.expiredRemainingBase, 3, '۳ < ۵ — caller باید INSUFFICIENT_STOCK بدهد، نه EXPIRED_LOT')
+})
+
+// ─── ۴) قفل قرارداد c2 — transferStock و APIها ───
+
+test('قرارداد c2 — transferStock با قفل FOR UPDATE + کدهای خطای تأییدشده', () => {
+  const inv = readSrc('src/lib/inventory.ts')
+  assert.match(inv, /export async function transferStock\(/)
+  // هم‌زمانی — قفل ردیف Balance مبدأ قبل از خواندن لات‌ها (پاسخ تأییدشدهٔ کارفرما)
+  assert.match(inv, /FOR UPDATE/)
+  // کدهای خطا — قرارداد API
+  assert.match(inv, /'SAME_WAREHOUSE'/)
+  assert.match(inv, /'WAREHOUSE_INACTIVE'/)
+  assert.match(inv, /'EXPIRED_LOT'/)
+  assert.match(inv, /'INSUFFICIENT_STOCK'/)
+  // سند با nextNumber TRF و فقط POSTED
+  assert.match(inv, /nextNumber\(tx, 'TRF'\)/)
+  assert.match(inv, /status: 'POSTED'/)
+  // دو ردیف Ledger با refId مشترک
+  assert.match(inv, /movement: 'TRANSFER_OUT'/)
+  assert.match(inv, /movement: 'TRANSFER_IN'/)
+  assert.match(inv, /refType: 'TRANSFER', refId: transfer\.id/)
+})
+
+test('قرارداد c2 — API انتقال با مجوزهای تأییدشده + فیلتر additive انبار', () => {
+  const route = readSrc('src/app/api/stock-transfers/route.ts')
+  assert.match(route, /requirePerm\(req, 'inventory\.transfer'\)/, 'POST باید inventory.transfer بخواهد')
+  assert.match(route, /requireScopedPerm\(req, 'inventory\.view', 'inventory\.view\.own'\)/, 'GET باید scoped-view باشد')
+  assert.match(route, /fromWarehouseId === args\.|fromWarehouseId: z\.string\(\)/)
+  assert.match(route, /items: z\.array/)
+  const invRoute = readSrc('src/app/api/inventory/route.ts')
+  assert.match(invRoute, /url\.searchParams\.get\('warehouseId'\)/)
+  // سه حالت همه فیلتر انبار دارند (تعداد سه occurrence)
+  const occurrences = invRoute.split('\n').filter(l => l.includes("...(warehouseId ? { warehouseId } : {})")).length
+  assert.equal(occurrences, 3, 'فیلتر warehouseId باید در هر سه حالت balances/lots/ledger باشد')
+  const receive = readSrc('src/app/api/inventory/receive/route.ts')
+  assert.match(receive, /WAREHOUSE_INACTIVE/, 'گارد انبار غیرفعال در receive')
+})

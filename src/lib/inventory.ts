@@ -3,6 +3,7 @@
 // برای جلوگیری از فروش بیش از موجودی (Overselling) استفاده می‌کند.
 import { Prisma, PrismaClient } from '@prisma/client'
 import { ApiError } from '@/lib/api'
+import { nextNumber } from '@/lib/numbering'
 
 type Tx = Prisma.TransactionClient
 
@@ -270,6 +271,176 @@ export function splitFefo(lots: FefoLotInput[], qtyBase: number, now: Date): Fef
     remaining -= take
   }
   return { allocations, shortfallBase: Math.max(remaining, 0), expiredRemainingBase }
+}
+
+/**
+ * انتقال اتمیک موجودی بین دو انبار — فاز ۳ بخش C — فقط POSTED (تصمیم فاز ۰: بدون DRAFT).
+ * همهٔ عملیات در یک Transaction است: هر خطا Rollback کامل می‌کند (شامل خود سند انتقال).
+ *
+ * هم‌زمانی (Concurrency) — پاسخ به سؤال تأییدشدهٔ کارفرما:
+ *   ردیف Balance مبدأ قبل از خواندن لات‌ها با SELECT … FOR UPDATE قفل می‌شود (PostgreSQL).
+ *   این قفل نقطهٔ سریال‌شدن همهٔ عملیات متغیر روی همان (کالا، انبار) است — receive/adjust/
+ *   reserve/issue/transfer همه داخل تراکنش، Balance همان ردیف را به‌روز می‌کنند؛ پس هر
+ *   تراکنش هم‌زمان پشت این قفل می‌ایستد و بعد از آزادشدن، دادهٔ تازه را می‌بیند.
+ *   Serializable به‌جای آن نیازمند Retry خطای P2034 در لایهٔ API بود؛ انتخاب نشد.
+ *   روی این قفل، دو گارد شرطی نیز دفاع لایه‌لایه هستند:
+ *   ۱) گارد Balance: (physical − reserved) ≥ qty — مقدار رزروشده قابل انتقال نیست.
+ *   ۲) گارد Lot: decrement شرطی لات — هیچ لاتی منفی نمی‌شود؛ شکست → Rollback کامل.
+ */
+export async function transferStock(
+  tx: Tx,
+  args: {
+    fromWarehouseId: string
+    toWarehouseId: string
+    items: Array<{ productId: string; qtyBase: number }>
+    createdById?: string | null
+    note?: string | null
+  },
+): Promise<{ transferId: string; code: string }> {
+  // ۱) گاردهای سطح انتقال — سند بدون اقلام معنادار ساخته نمی‌شود
+  if (args.fromWarehouseId === args.toWarehouseId) {
+    throw new ApiError(400, 'SAME_WAREHOUSE', 'انبار مبدأ و مقصد انتقال نباید یکی باشند')
+  }
+  const [fromWh, toWh] = await Promise.all([
+    tx.warehouse.findUnique({ where: { id: args.fromWarehouseId } }),
+    tx.warehouse.findUnique({ where: { id: args.toWarehouseId } }),
+  ])
+  if (!fromWh) throw new ApiError(404, 'NOT_FOUND', 'انبار مبدأ یافت نشد', { fromWarehouseId: args.fromWarehouseId })
+  if (!toWh) throw new ApiError(404, 'NOT_FOUND', 'انبار مقصد یافت نشد', { toWarehouseId: args.toWarehouseId })
+  if (!fromWh.isActive || !toWh.isActive) {
+    throw new ApiError(409, 'WAREHOUSE_INACTIVE', 'انبار غیرفعال مبدأ یا مقصد انتقال نیست', {
+      fromWarehouseId: args.fromWarehouseId, toWarehouseId: args.toWarehouseId,
+      fromActive: fromWh.isActive, toActive: toWh.isActive,
+    })
+  }
+
+  // ۲) سربرگ سند — اول ساخته می‌شود تا refId ردیف‌های Ledger قابل ردیابی باشد؛
+  //    هر خطا در ادامه، خودِ سند را نیز Rollback می‌کند (رفتار اتمیک تراکنش)
+  const code = await nextNumber(tx, 'TRF')
+  const transfer = await tx.stockTransfer.create({
+    data: {
+      code,
+      fromWarehouseId: args.fromWarehouseId,
+      toWarehouseId: args.toWarehouseId,
+      status: 'POSTED',
+      note: args.note ?? null,
+      createdById: args.createdById ?? null,
+    },
+  })
+
+  // ۳) اقلام با ترتیب قطعی productId — جلوگیری از Deadlock در انتقال‌های هم‌زمان
+  const sortedItems = [...args.items].sort((a, b) => a.productId.localeCompare(b.productId))
+  const now = new Date()
+
+  for (const item of sortedItems) {
+    // قفل ردیف Balance مبدأ — اگر رکورد نباشد، گارد بعدی با available=۰ خطا می‌دهد
+    await tx.$queryRaw`SELECT id FROM "InventoryBalance"
+      WHERE "productId" = ${item.productId} AND "warehouseId" = ${args.fromWarehouseId}
+      FOR UPDATE`
+
+    // گارد Balance — مقدار رزروشده (پیش‌فروش) قابل انتقال نیست
+    const balance = await tx.inventoryBalance.findUnique({
+      where: { productId_warehouseId: { productId: item.productId, warehouseId: args.fromWarehouseId } },
+    })
+    const avail = balance ? balance.physicalQtyBase - balance.reservedQtyBase : 0
+    if (avail < item.qtyBase) {
+      throw new ApiError(409, 'INSUFFICIENT_STOCK',
+        `موجودی قابل انتقال کافی نیست (قابل انتقال: ${avail}، درخواست: ${item.qtyBase})`,
+        { productId: item.productId, availableBase: avail, requestedBase: item.qtyBase })
+    }
+
+    // FEFO مبدأ — لات منقضی کاندید انتقال نیست (تصمیم تأییدشدهٔ کارفرما)
+    const lots = await tx.inventoryLot.findMany({
+      where: { productId: item.productId, warehouseId: args.fromWarehouseId, remainingQtyBase: { gt: 0 } },
+      orderBy: [{ expiresAt: 'asc' }, { createdAt: 'asc' }],
+    })
+    const split = splitFefo(lots, item.qtyBase, now)
+    if (split.shortfallBase > 0) {
+      if (split.expiredRemainingBase >= split.shortfallBase) {
+        // کمبود فقط به‌خاطر لات‌های منقضی است — خطای اختصاصی برای اقدام انباردار (اسکرپ/تعدیل)
+        throw new ApiError(409, 'EXPIRED_LOT',
+          `انتقال ناممکن است؛ موجودی مازاد فقط در لات‌های منقضی است (کمبود: ${split.shortfallBase} واحد پایه، لات منقضی: ${split.expiredRemainingBase})`,
+          { productId: item.productId, shortfallBase: split.shortfallBase, expiredRemainingBase: split.expiredRemainingBase })
+      }
+      throw new ApiError(409, 'INSUFFICIENT_STOCK',
+        `موجودی لات‌های سالم برای انتقال کافی نیست (کمبود: ${split.shortfallBase} واحد پایه)`,
+        { productId: item.productId, shortfallBase: split.shortfallBase })
+    }
+
+    // برداشت لات‌به‌لات + لات آینه در مقصد + دو ردیف Ledger با refId مشترک
+    for (const { lot, takeQtyBase } of split.allocations) {
+      // گارد Lot — decrement شرطی؛ هیچ لاتی منفی نمی‌شود (شکست → Rollback کامل)
+      const dec = await tx.$executeRaw`
+        UPDATE "InventoryLot" SET "remainingQtyBase" = "remainingQtyBase" - ${takeQtyBase}
+        WHERE "id" = ${lot.id} AND "remainingQtyBase" >= ${takeQtyBase}`
+      if (dec === 0) {
+        throw new ApiError(409, 'INSUFFICIENT_STOCK',
+          'لات مبدأ هم‌زمان با تراکنش دیگری تغییر کرده است؛ لطفاً دوباره تلاش کنید',
+          { productId: item.productId, lotNo: lot.lotNo })
+      }
+      // لات آینه — همان بچ/تولید/انقضا/بها/تأمین‌کننده؛ حفظ زنجیرهٔ FEFO و بهای تمام‌شده
+      // lotNo کلید یکتای سراسری نیست (ترکیب product+warehouse) — بدون تضاد
+      const mirror = await tx.inventoryLot.create({
+        data: {
+          productId: item.productId,
+          warehouseId: args.toWarehouseId,
+          lotNo: lot.lotNo,
+          producedAt: lot.producedAt,
+          expiresAt: lot.expiresAt,
+          supplierId: lot.supplierId ?? null,
+          initialQtyBase: takeQtyBase,
+          remainingQtyBase: takeQtyBase,
+          costRls: lot.costRls ?? null,
+          refType: 'TRANSFER',
+          refId: transfer.id,
+        },
+      })
+      await tx.inventoryLedger.create({
+        data: {
+          productId: item.productId, warehouseId: args.fromWarehouseId, lotId: lot.id,
+          movement: 'TRANSFER_OUT', physDelta: -takeQtyBase, reservedDelta: 0,
+          refType: 'TRANSFER', refId: transfer.id,
+          userId: args.createdById ?? null,
+          note: args.note ?? `انتقال خروجی بچ ${lot.lotNo}`,
+        },
+      })
+      await tx.inventoryLedger.create({
+        data: {
+          productId: item.productId, warehouseId: args.toWarehouseId, lotId: mirror.id,
+          movement: 'TRANSFER_IN', physDelta: takeQtyBase, reservedDelta: 0,
+          refType: 'TRANSFER', refId: transfer.id,
+          userId: args.createdById ?? null,
+          note: args.note ?? `انتقال ورودی بچ ${lot.lotNo}`,
+        },
+      })
+    }
+
+    // گارد نهایی Balance مبدأ — کاهش اتمیک با همان شرط رزرو (دفاع لایه‌لایه)
+    const decBal = await tx.$executeRaw`
+      UPDATE "InventoryBalance" SET "physicalQtyBase" = "physicalQtyBase" - ${item.qtyBase}
+      WHERE "productId" = ${item.productId} AND "warehouseId" = ${args.fromWarehouseId}
+        AND ("physicalQtyBase" - "reservedQtyBase") >= ${item.qtyBase}`
+    if (decBal === 0) {
+      throw new ApiError(409, 'INSUFFICIENT_STOCK', 'کاهش موجودی انبار مبدأ ناموفق بود', { productId: item.productId })
+    }
+
+    // افزایش Balance مقصد — upsert اتمیک؛ انبار مقصد از صفر هم پوشش داده می‌شود
+    await tx.inventoryBalance.upsert({
+      where: { productId_warehouseId: { productId: item.productId, warehouseId: args.toWarehouseId } },
+      update: { physicalQtyBase: { increment: item.qtyBase } },
+      create: {
+        productId: item.productId, warehouseId: args.toWarehouseId,
+        physicalQtyBase: item.qtyBase, reservedQtyBase: 0,
+      },
+    })
+  }
+
+  // ۴) اقلام سند — پس از موفقیت همهٔ حرکات انبار
+  await tx.stockTransferItem.createMany({
+    data: args.items.map(i => ({ transferId: transfer.id, productId: i.productId, qtyBase: i.qtyBase })),
+  })
+
+  return { transferId: transfer.id, code: transfer.code }
 }
 
 // مانده حساب مشتری از Ledger مالی
