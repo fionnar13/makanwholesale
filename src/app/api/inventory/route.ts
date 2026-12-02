@@ -14,6 +14,8 @@ export async function GET(req: NextRequest) {
     const url = new URL(req.url)
     const type = url.searchParams.get('type') ?? 'balances'
     const productId = url.searchParams.get('productId')
+    // فاز ۳ بخش C — فیلتر اختیاری انبار در هر سه حالت؛ بدون پارامتر، رفتار فعلی دست‌نخورده (additive)
+    const warehouseId = url.searchParams.get('warehouseId')
     const expiringDays = parseInt(url.searchParams.get('expiringDays') ?? '90', 10)
 
     const warehouses = await db.warehouse.findMany({ orderBy: { isDefault: 'desc' } })
@@ -23,6 +25,7 @@ export async function GET(req: NextRequest) {
       const lots = await db.inventoryLot.findMany({
         where: {
           ...(productId ? { productId } : {}),
+          ...(warehouseId ? { warehouseId } : {}), // فاز ۳ بخش C — additive
           ...partnerFilter,
           remainingQtyBase: { gt: 0 },
         },
@@ -49,7 +52,11 @@ export async function GET(req: NextRequest) {
     if (type === 'ledger') {
       const take = Math.min(parseInt(url.searchParams.get('take') ?? '120', 10), 300)
       const rows = await db.inventoryLedger.findMany({
-        where: { ...(productId ? { productId } : {}), ...partnerFilter },
+        where: {
+          ...(productId ? { productId } : {}),
+          ...(warehouseId ? { warehouseId } : {}), // فاز ۳ بخش C — additive
+          ...partnerFilter,
+        },
         include: { product: { select: { name: true, sku: true } } },
         orderBy: { createdAt: 'desc' },
         take,
@@ -67,7 +74,11 @@ export async function GET(req: NextRequest) {
 
     // balances (پیش‌فرض)
     const balances = await db.inventoryBalance.findMany({
-      where: { ...(productId ? { productId } : {}), ...partnerFilter },
+      where: {
+        ...(productId ? { productId } : {}),
+        ...(warehouseId ? { warehouseId } : {}), // فاز ۳ بخش C — additive
+        ...partnerFilter,
+      },
       include: {
         product: { select: { name: true, sku: true, baseUnitName: true, reorderPointBase: true } },
         warehouse: { select: { name: true } },
