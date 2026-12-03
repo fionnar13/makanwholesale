@@ -38,6 +38,47 @@ export async function GET(req: NextRequest) {
     const from = url.searchParams.get('from') ? new Date(url.searchParams.get('from')!) : defFrom
     const to = url.searchParams.get('to') ? new Date(url.searchParams.get('to')!) : now
 
+    // ✅ اعتبارسنجی پارامترها — پاسخ 400 با کدهای تشخیص‌پذیر (مطابق تست ۹)
+    const formatParam = url.searchParams.get('format')
+    if (formatParam && !['json', 'csv', 'xlsx'].includes(formatParam.toLowerCase())) {
+      throw new ApiError(400, 'BAD_FORMAT', 'format باید یکی از json، csv یا xlsx باشد')
+    }
+
+    const horizonParam = url.searchParams.get('horizon')
+    if (horizonParam && !['30', '60', '90'].includes(horizonParam)) {
+      throw new ApiError(400, 'BAD_HORIZON', 'horizon باید یکی از 30، 60 یا 90 باشد')
+    }
+
+    const datasetParam = url.searchParams.get('dataset')
+    if (datasetParam && formatParam && formatParam.toLowerCase() !== 'json') {
+      const validDatasets = ['inventory', 'sales', 'returns', 'reasons', 'dispositions', 'pl', 'expiry']
+      if (!validDatasets.includes(datasetParam.toLowerCase())) {
+        throw new ApiError(400, 'BAD_DATASET', `dataset باید یکی از ${validDatasets.join('، ')} باشد`)
+      }
+    } else if (datasetParam && !['inventory', 'sales', 'returns', 'reasons', 'dispositions', 'pl', 'expiry'].includes(datasetParam.toLowerCase())) {
+      throw new ApiError(400, 'BAD_DATASET', 'dataset نامعتبر است')
+    }
+
+    // اگر dataset داده شده اما پارامتر مربوطه (reasons/pl/expiry) فعال نشده، خطای 400
+    if (datasetParam) {
+      const ds = datasetParam.toLowerCase()
+      const hasReasons = url.searchParams.get('reasons') === '1'
+      const hasPl = url.searchParams.get('pl') === '1'
+      const hasExpiry = url.searchParams.get('expiry') === '1'
+      if (ds === 'reasons' && !hasReasons) {
+        throw new ApiError(400, 'DATASET_NOT_REQUESTED', 'dataset=reasons نیاز به پارامتر reasons=1 دارد')
+      }
+      if (ds === 'dispositions' && !hasReasons) {
+        throw new ApiError(400, 'DATASET_NOT_REQUESTED', 'dataset=dispositions نیاز به پارامتر reasons=1 دارد')
+      }
+      if (ds === 'pl' && !hasPl) {
+        throw new ApiError(400, 'DATASET_NOT_REQUESTED', 'dataset=pl نیاز به پارامتر pl=1 دارد')
+      }
+      if (ds === 'expiry' && !hasExpiry) {
+        throw new ApiError(400, 'DATASET_NOT_REQUESTED', 'dataset=expiry نیاز به پارامتر expiry=1 دارد')
+      }
+    }
+
     const q = parsePartnerReportQuery(url)
     const report = await buildPartnerReport(db, { partnerId: scope.partnerId, from, to, options: q.options })
 

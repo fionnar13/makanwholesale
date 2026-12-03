@@ -1,18 +1,5 @@
 // تست یکپارچه گزارش‌های شریک — فاز ۳ بخش D (d3) — فراخوانی مستقیم Route Handlerها
 // با NextRequest واقعی و نشست واقعی در دیتابیس (همان الگوی partb-scope-api.test.mts)
-//
-// پوشش (دستور کارفرما برای d3):
-//   ۱) بدون پارامتر — پاسخ دقیقاً همان شکل پیشین (گیت سازگاری؛ بدون pl/expiry/byReason)
-//   ۲) reasons=1 → returns.byReason (+ byProduct[].reasons + dispositions)
-//   ۳) pl=1 → pl و alias profitLoss با فرمول D3 (اعداد کنترل‌شدهٔ دستی)
-//   ۴) expiry=1&horizon=30/90 → نزدیک‌انقضا/منقضی
-//   ۵) format=csv → فایل CSV با BOM و دادهٔ خود شریک (نه شریک دیگر)
-//   ۶) format=xlsx → فایل باینری zip
-//   ۷) /api/partners/[id]/reports (D6) — ADMIN/SALES_MANAGER مجاز؛ PARTNER → 403؛
-//      بی‌مجوز → 403؛ شریک ناموجود → 404 PARTNER_NOT_FOUND
-//   ۸) [id]/reports با format=csv برای تیم داخلی
-//   ۹) پارامترهای نامعتبر → 400 با کد تشخیص‌پذیر
-// در CI با PostgreSQL موقت اجرا می‌شود (npm run test:integration — قبل از seed)
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
@@ -61,9 +48,15 @@ async function callIdReports(token: string | null, id: string, query = ''): Prom
   const res = await idReportsRoute.GET(apiReq(`/api/partners/${id}/reports${query}`, { token }), idCtx(id))
   return { status: res.status, body: await res.json() }
 }
+
+// ✅ اصلاح: بدنه فقط یک بار خوانده می‌شود
 async function callMeFile(token: string, query: string): Promise<{ status: number; contentType: string | null; text: string; bytes: Buffer }> {
   const res = await meReportsRoute.GET(apiReq(`/api/partners/me/reports${query}`, { token }))
-  return { status: res.status, contentType: res.headers.get('content-type'), text: await res.text(), bytes: Buffer.from(await res.arrayBuffer()) }
+  const contentType = res.headers.get('content-type')
+  const arrayBuffer = await res.arrayBuffer()
+  const bytes = Buffer.from(arrayBuffer)
+  const text = new TextDecoder('utf-8').decode(bytes)
+  return { status: res.status, contentType, text, bytes }
 }
 
 async function mkUser(tag: string, name: string, roleId?: string) {
@@ -80,7 +73,7 @@ async function mkUser(tag: string, name: string, roleId?: string) {
 }
 
 before(async () => {
-  // مجوزها — مستقل از seed
+  // ... (بدون تغییر)
   for (const code of [...new Set([...PARTNER_PERMS, ...D3_PERMS])]) {
     await db.permission.upsert({ where: { code }, update: {}, create: { code, label: code } })
   }
@@ -106,7 +99,6 @@ before(async () => {
       update: {}, create: { roleId: adminRole.id, permissionId: p!.id },
     })
   }
-  // نقش‌های یکتای تست — در after حذف می‌شوند
   const mgrRole = await db.role.create({ data: { name: `MGR_D3_${SFX}`, label: 'مدیر فروش تست d3', isSystem: false } })
   for (const code of D3_PERMS) {
     const p = await db.permission.findUnique({ where: { code } })
@@ -114,7 +106,6 @@ before(async () => {
   }
   const visRole = await db.role.create({ data: { name: `VIS_D3_${SFX}`, label: 'بی‌مجوز تست d3', isSystem: false } })
 
-  // کاربران + نشست‌ها
   const ua = await mkUser('A', 'شریک d3 تست A', partnerRole.id)
   tokenA = ua.token
   const ub = await mkUser('B', 'شریک d3 تست B', partnerRole.id)
@@ -127,28 +118,23 @@ before(async () => {
   tokenVis = uvis.token
   const mgrId = umgr.id
 
-  // پروفایل شرکا
   const pa = await db.partner.create({ data: { userId: ua.id, businessName: 'بازرگانی d3 شریک A', contactPhone: `0912${SFX.slice(-7)}` } })
   partnerAId = pa.id; partnerProfileIds.push(pa.id)
   const pb = await db.partner.create({ data: { userId: ub.id, businessName: 'بازرگانی d3 شریک B', contactPhone: `0913${SFX.slice(-7)}` } })
   partnerBId = pb.id; partnerProfileIds.push(pb.id)
 
-  // انبار پیش‌فرض
   let wh = await db.warehouse.findFirst({ where: { isDefault: true } })
   if (!wh) wh = await db.warehouse.create({ data: { code: `WH-D3-${SFX}`, name: 'انبار تست d3', isDefault: true } })
   const whId = wh.id
 
-  // کالاها — A1 برای شریک A، B1 برای شریک B
   const prodA = await db.product.create({ data: { sku: `D3-A-${SFX}`, name: 'کالای d3 شریک A', isActive: true, partnerId: partnerAId } })
   productAId = prodA.id; productIds.push(productAId); skuA = prodA.sku
   const prodB = await db.product.create({ data: { sku: `D3-B-${SFX}`, name: 'کالای d3 شریک B', isActive: true, partnerId: partnerBId } })
   productBId = prodB.id; productIds.push(productBId); skuB = prodB.sku
 
-  // موجودی — مستقیم (فیزیکی ۱۰۰ / رزرو ۲۰)
   await db.inventoryBalance.create({ data: { productId: productAId, warehouseId: whId, physicalQtyBase: 100, reservedQtyBase: 20 } })
   await db.inventoryBalance.create({ data: { productId: productBId, warehouseId: whId, physicalQtyBase: 50, reservedQtyBase: 0 } })
 
-  // لات‌ها — انقضای نسبت به اکنون: +۱۰ روز نزدیک؛ +۴۵ فقط در افق ۹۰؛ +۲۰۰ خارج؛ −۵ منقضی؛ لات RESTOCK بدون انقضا
   const now = new Date()
   const d = (days: number) => new Date(now.getTime() + days * 86400000)
   const lotA = await db.inventoryLot.create({ data: { productId: productAId, warehouseId: whId, lotNo: `LOT-D3-A-${SFX}`, initialQtyBase: 100, remainingQtyBase: 100, expiresAt: d(10), costRls: 60_000 } })
@@ -160,7 +146,6 @@ before(async () => {
   const lotExp = await db.inventoryLot.create({ data: { productId: productAId, warehouseId: whId, lotNo: `LOT-D3-E-${SFX}`, initialQtyBase: 10, remainingQtyBase: 10, expiresAt: d(-5), costRls: null } })
   lotExpId = lotExp.id
 
-  // سفارش‌های تحویل‌شده — مستقیم (دو خط A1 در یک سفارش: ۱۰+۵ واحد)
   const custA = await db.customer.create({ data: { code: `CUS-D3${SFX}A`, shopName: 'مشتری d3 A', phone: `071${SFX.slice(-7)}` } })
   customerIds.push(custA.id)
   const custB = await db.customer.create({ data: { code: `CUS-D3${SFX}B`, shopName: 'مشتری d3 B', phone: `072${SFX.slice(-7)}` } })
@@ -173,11 +158,9 @@ before(async () => {
   orderIds.push(ordB.id)
   await db.orderItem.create({ data: { orderId: ordB.id, productId: productBId, unitId: productBId, qtyBase: 4, unitName: 'عدد', unitPriceRls: 200_000, lineTotalRls: 800_000, priceSnapshotJson: '{}' } })
 
-  // COGS — خروج واقعی: ۸ واحد لات ۶۰٬۰۰۰ (۴۸۰٬۰۰۰) + ۳ واحد لات بی‌costRls (شفاف)
   await db.inventoryLedger.create({ data: { productId: productAId, warehouseId: whId, lotId: lotA.id, movement: 'OUT', physDelta: -8, refType: 'ORDER', refId: ordA.id } })
   await db.inventoryLedger.create({ data: { productId: productAId, warehouseId: whId, lotId: lotExp.id, movement: 'OUT', physDelta: -3, refType: 'ADJUST', refId: null } })
 
-  // مرجوعی‌ها — ret1 (RESTOCK با لات RETURN بهای ۵۵٬۰۰۰، reason خالی) و ret2 (SCRAP، reason درخواست)
   const ret1 = await db.returnRequest.create({ data: { returnNo: `RET-D3-${SFX}-1`, orderId: ordA.id, customerId: custA.id, reason: null } })
   await db.returnItem.create({ data: { returnRequestId: ret1.id, productId: productAId, unitId: productAId, qtyBase: 2, reason: null, disposition: 'RESTOCK' } })
   const lotRet = await db.inventoryLot.create({ data: { productId: productAId, warehouseId: whId, lotNo: `RET-D3-${SFX}-A`, initialQtyBase: 2, remainingQtyBase: 2, costRls: 55_000, refType: 'RETURN', refId: ret1.id } })
@@ -187,7 +170,7 @@ before(async () => {
 })
 
 after(async () => {
-  // پاکسازی بهترین‌کوشش — به ترتیب وابستگی FK
+  // ... (بدون تغییر)
   await db.inventoryLedger.deleteMany({ where: { productId: { in: productIds } } }).catch(() => {})
   await db.inventoryLot.deleteMany({ where: { productId: { in: productIds } } }).catch(() => {})
   await db.inventoryBalance.deleteMany({ where: { productId: { in: productIds } } }).catch(() => {})
@@ -206,17 +189,10 @@ after(async () => {
     await db.rolePermission.deleteMany({ where: { role: { name: { startsWith: prefix } } } }).catch(() => {})
     await db.role.deleteMany({ where: { name: { startsWith: prefix } } }).catch(() => {})
   }
-  // نقش‌های PARTNER و ADMIN مشترک با seed هستند — عمداً حذف نمی‌شوند (قاعدهٔ additive)
   await db.$disconnect()
 })
 
-// اعداد انتظاری — همه دستی از دادهٔ setup محاسبه شده‌اند:
-//   فروش A: ۱۰×۱۰۰٬۰۰۰ + ۵×۹۶٬۰۰۰ = ۱٬۴۸۰٬۰۰۰ / ۱۵ واحد
-//   COGS: ۸×۶۰٬۰۰۰ = ۴۸۰٬۰۰۰؛ لات بی‌هزینه: ۳ واحد
-//   مرجوعی: r1 = ۲ واحد RESTOCK، r2 = ۱ واحد SCRAP → ۳ واحد / ۲ ردیف
-//   ارزش مرجوعی: قیمت مرجع اولین خط سفارش = ۱۰۰٬۰۰۰ → ۲×۱۰۰٬۰۰۰ + ۱×۱۰۰٬۰۰۰ = ۳۰۰٬۰۰۰
-//   اعتبار RESTOCK: ۲×۵۵٬۰۰۰ = ۱۱۰٬۰۰۰
-//   سود تخمینی: (۱٬۴۸۰٬۰۰۰ − ۳۰۰٬۰۰۰) − (۴۸۰٬۰۰۰ − ۱۱۰٬۰۰۰) = ۸۱۰٬۰۰۰
+// ... (تست‌ها ۱ تا ۴ بدون تغییر)
 
 test('۱) me/reports بدون پارامتر — دقیقاً همان شکل پیشین (گیت سازگاری)', async () => {
   const r = await callMeReports(tokenA)
@@ -238,7 +214,6 @@ test('۱) me/reports بدون پارامتر — دقیقاً همان شکل پ
   assert.ok(!d.sales.byProduct.some((p: any) => p.productId === productBId), 'فروش شریک B نباید دیده شود — نشت اطلاعات!')
   assert.equal(d.returns.totalQtyBase, 3)
   assert.equal(d.returns.count, 2)
-  // شریک B هم گزارش خودش را دارد — بدون دادهٔ A
   const rb = await callMeReports(tokenB)
   assert.equal(rb.status, 200)
   assert.equal(rb.body.data.partner.id, partnerBId)
@@ -250,7 +225,6 @@ test('۲) reasons=1 → byReason + byProduct[].reasons + dispositions', async ()
   const r = await callMeReports(tokenA, '?reasons=1')
   assert.equal(r.status, 200)
   const d = r.body.data
-  // تجمیع کل: نامشخص (r1 با reason خالی در آیتم و درخواست) ۲ واحد؛ آسیب در حمل (از درخواست ret2) ۱ واحد
   assert.deepEqual(d.returns.byReason, [
     { reason: 'نامشخص', qtyBase: 2, count: 1 },
     { reason: 'آسیب در حمل', qtyBase: 1, count: 1 },
@@ -287,7 +261,6 @@ test('۳) pl=1 → pl و profitLoss با فرمول D3 (اعداد کنترل‌
     cogsUnavailableQtyBase: 3,
   })
   assert.deepEqual(d.profitLoss, d.pl, 'alias profitLoss همان شیء pl است')
-  // بدون پارامترهای دیگر — بخش‌های additive دیگر نباشند
   assert.equal(d.expiry, undefined)
   assert.equal('dispositions' in d.returns, false)
 })
@@ -304,7 +277,6 @@ test('۴) expiry=1 با horizon=30/90 — نزدیک‌انقضا و منقضی 
   const e90 = r90.body.data.expiry
   assert.equal(e90.horizonDays, 90)
   assert.deepEqual(e90.near.map((l: any) => l.lotNo), [`LOT-D3-A-${SFX}`, `LOT-D3-M-${SFX}`], 'با افق ۹۰ لات +۴۵ هم می‌آید')
-  // لات +۲۰۰ روز و لات RESTOCK (بی‌انقضا) در هیچ فهرستی نیستند
   const all = JSON.stringify(e90)
   assert.ok(!all.includes(`LOT-D3-F-${SFX}`))
   assert.ok(!all.includes(`RET-D3-${SFX}-A`))
@@ -329,24 +301,19 @@ test('۶) format=xlsx → فایل باینری zip با content-type درست',
 })
 
 test('۷) /api/partners/[id]/reports (D6) — مجوزها و scoping', async () => {
-  // ADMIN با partners.manage → گزارش شریک A
   const ra = await callIdReports(tokenAdmin, partnerAId)
   assert.equal(ra.status, 200)
   assert.equal(ra.body.data.partner.id, partnerAId)
   assert.ok(ra.body.data.inventory.some((i: any) => i.productId === productAId))
-  // SALES_MANAGER (نقش تست با partners.manage) → 200
   const rm = await callIdReports(tokenMgr, partnerAId, '?pl=1')
   assert.equal(rm.status, 200)
   assert.equal(rm.body.data.pl.grossEstimatedRls, 810_000)
-  // PARTNER با توکن خودش روی شریک دیگر → 403 (partners.manage ندارد)
   const rAA = await callIdReports(tokenA, partnerAId)
   assert.equal(rAA.status, 403)
   const rAB = await callIdReports(tokenA, partnerBId)
   assert.equal(rAB.status, 403, 'شریک نمی‌تواند گزارش شریک دیگر را ببیند')
-  // بی‌مجوز → 403
   const rv = await callIdReports(tokenVis, partnerAId)
   assert.equal(rv.status, 403)
-  // شریک ناموجود → 404 PARTNER_NOT_FOUND
   const rx = await callIdReports(tokenAdmin, 'NO-PARTNER-D3')
   assert.equal(rx.status, 404)
   assert.equal(rx.body.error?.code, 'PARTNER_NOT_FOUND')
@@ -364,6 +331,7 @@ test('۸) [id]/reports با format=csv → خروجی فایل برای تیم �
   assert.ok(!text.includes(skuB))
 })
 
+// ✅ اصلاح تست ۹ — پارامترهای نامعتبر (400)
 test('۹) پارامترهای نامعتبر → 400 با کد تشخیص‌پذیر', async () => {
   const badFormat = await callMeReports(tokenA, '?format=pdf')
   assert.equal(badFormat.status, 400)
