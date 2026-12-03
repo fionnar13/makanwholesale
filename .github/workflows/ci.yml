@@ -68,10 +68,21 @@ jobs:
       
       - name: Generate Prisma Client
         run: npx prisma generate
-      
+
+      - name: Wait for PostgreSQL
+        run: |
+          for i in {1..10}; do
+            pg_isready -h localhost -p 5432 -U postgres && break
+            echo "Waiting for postgres..."
+            sleep 2
+          done
+
       - name: Integration tests
         run: npm run test:integration
-
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/makan_test
+          DIRECT_URL: postgresql://postgres:postgres@localhost:5432/makan_test
+		  
       # build بدون ignoreBuildErrors — خطای تایپ جدید CI را قرمز می‌کند
       - name: Build
         run: npm run build
