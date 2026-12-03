@@ -12,6 +12,7 @@ const patchSchema = z.object({
   code: z.string().min(1).max(20).optional(),
   name: z.string().min(2).max(80).optional(),
   isDefault: z.boolean().optional(),
+  isActive: z.boolean().optional(), // فاز ۳ بخش C — سوئیچ فعال/غیرفعال انبار
 })
 
 export async function PATCH(req: NextRequest, ctx: Ctx) {
@@ -28,13 +29,17 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     if (before.isDefault && body.isDefault === false) {
       throw new ApiError(400, 'DEFAULT_REQUIRED', 'حداقل یک انبار باید پیش‌فرض باشد؛ ابتدا انبار دیگری را پیش‌فرض کنید')
     }
+    // فاز ۳ بخش C — انبار پیش‌فرض قابل غیرفعال‌سازی نیست (سوئیچ UI هم disabled است؛ این منبع حقیقت است)
+    if (before.isDefault && body.isActive === false) {
+      throw new ApiError(400, 'DEFAULT_REQUIRED', 'انبار پیش‌فرض قابل غیرفعال‌سازی نیست؛ ابتدا انبار دیگری را پیش‌فرض کنید')
+    }
     const w = await db.warehouse.update({ where: { id }, data: body })
     if (body.isDefault === true) {
       await db.warehouse.updateMany({ where: { id: { not: id }, isDefault: true }, data: { isDefault: false } })
     }
     await audit({
       userId: user.id, action: 'admin.warehouse.update', entityType: 'Warehouse', entityId: id,
-      before: { code: before.code, name: before.name, isDefault: before.isDefault },
+      before: { code: before.code, name: before.name, isDefault: before.isDefault, isActive: before.isActive },
       after: body,
     })
     return ok({ id })
