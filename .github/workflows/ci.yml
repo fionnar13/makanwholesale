@@ -1,7 +1,4 @@
 # CI پروژه Makan Store — اجرا روی push به main و شاخه‌های کاری feat/** و pull request به main
-# (گسترش trigger — بخش E فاز ۱: از این پس هر push روی شاخه‌های feat/** هم CI کامل می‌گیرد)
-# مراحل: نصب → typecheck → lint → تست واحد (بدون دیتابیس) → PostgreSQL موقت →
-#        تست یکپارچه → build → seed → سرور پروداکشن → تست دود (smoke.sh)
 name: CI
 
 on:
@@ -14,13 +11,11 @@ jobs:
   ci:
     runs-on: ubuntu-latest
 
-    # DATABASE_URL برای مراحل دیتابیسی — تست‌های یکپارچه، build و smoke
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/makan_test
       DIRECT_URL: postgresql://postgres:postgres@localhost:5432/makan_test
-      ADMIN_PASSWORD: Admin#1404        # رمز مدیر برای seed/smoke — رمز دموها از پیش‌فرض خود seed می‌آید (Demo#1404)
+      ADMIN_PASSWORD: Admin#1404
 
-    # PostgreSQL موقت برای تست‌های یکپارچه و smoke — پس از پایان job از بین می‌رود
     services:
       postgres:
         image: postgres:16
@@ -40,7 +35,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # Next.js 16 به Node ≥ 20.9 نیاز دارد — از LTS فعلی (22) استفاده می‌کنیم
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
@@ -56,42 +50,32 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      # تست‌های واحد — hermetic، بدون نیاز به دیتابیس
       - name: Unit tests
         run: npm run test:unit
 
-      # ساخت اسکیمای دیتابیس موقت برای تست‌های یکپارچه
+      - name: Wait for PostgreSQL
+        run: |
+          echo "Waiting for PostgreSQL to be ready..."
+          sleep 10
+
       - name: Prepare test database
         run: npx prisma db push --skip-generate
 
-      # تست‌های وابسته به دیتابیس (لایه AI، جریان سفارش ویزیتور)
-      
       - name: Generate Prisma Client
         run: npx prisma generate
-
-      - name: Wait for PostgreSQL
-        run: |
-          for i in {1..10}; do
-            pg_isready -h localhost -p 5432 -U postgres && break
-            echo "Waiting for postgres..."
-            sleep 2
-          done
 
       - name: Integration tests
         run: npm run test:integration
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/makan_test
           DIRECT_URL: postgresql://postgres:postgres@localhost:5432/makan_test
-		  
-      # build بدون ignoreBuildErrors — خطای تایپ جدید CI را قرمز می‌کند
+
       - name: Build
         run: npm run build
         
-      # ریست کامل دیتابیس برای پاک کردن داده‌های باقی‌مانده از تست‌های یکپارچه
       - name: Reset database
         run: npx prisma db push --force-reset --skip-generate
 
-      # داده‌های اولیه برای تست دود (اعداد smoke.sh به seed تازه وابسته‌اند)
       - name: Seed database
         run: npm run db:seed
 
@@ -104,6 +88,5 @@ jobs:
           done
           curl -sf http://localhost:3000/api > /dev/null || (cat /tmp/server.log && exit 1)
 
-      # تست دود کامل — ۳۶+ چک روی سناریوهای حیاتی (شامل جریان سفارش ویزیتور)
       - name: Smoke test
         run: bash scripts/smoke.sh
