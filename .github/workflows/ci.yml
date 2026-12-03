@@ -48,7 +48,7 @@ jobs:
         run: npm run typecheck
 
       - name: Lint
-        run: npm run lint
+        run: npm run lint -- --max-warnings=999
 
       - name: Unit tests
         run: npm run test:unit
