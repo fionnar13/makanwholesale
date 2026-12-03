@@ -19,6 +19,7 @@ export async function GET(req: NextRequest) {
       code: w.code,
       name: w.name,
       isDefault: w.isDefault,
+      isActive: w.isActive, // فاز ۳ بخش C — additive برای سوئیچ فعال/غیرفعال در UI
       lotsCount: w._count.lots,
       balancesCount: w._count.balances,
     })))

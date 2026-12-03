@@ -23,7 +23,7 @@ type OverviewData = { tables: TableStat[] }
 
 type CategoryRow = { id: string; name: string; parentId: string | null; parentName: string | null; productsCount: number; childrenCount: number }
 type BrandRow = { id: string; name: string; categoryId: string | null; categoryName: string | null; isConfirmed: boolean; isDemo: boolean; productsCount: number }
-type WarehouseRow = { id: string; code: string; name: string; isDefault: boolean; lotsCount: number; balancesCount: number }
+type WarehouseRow = { id: string; code: string; name: string; isDefault: boolean; isActive: boolean; lotsCount: number; balancesCount: number }
 type EmployeeRow = { id: string; code: string; fullName: string; phone: string | null; position: string | null; status: string; hireDate: string | null; userId: string | null; userName: string | null; userPhone: string | null; createdAt: string }
 type SettingRow = { key: string; value: string; isSystemCounter: boolean; updatedAt: string }
 
@@ -431,6 +431,15 @@ function WarehousesTab() {
     } catch (e) { toast.error(e instanceof Error ? e.message : 'خطا') }
   }
 
+  // فاز ۳ بخش C — سوئیچ فعال/غیرفعال؛ گارد انبار پیش‌فرض سمت سرور هم هست (DEFAULT_REQUIRED)
+  const toggleActive = async (w: WarehouseRow) => {
+    try {
+      await apiFetch(`/api/admin/warehouses/${w.id}`, { method: 'PATCH', body: JSON.stringify({ isActive: !w.isActive }) })
+      toast.success(!w.isActive ? 'انبار فعال شد' : 'انبار غیرفعال شد — ورود کالای جدید و انتقال به/از آن مسدود است')
+      reload()
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'خطا') }
+  }
+
   return (
     <div>
       <div className="flex justify-end mb-3">
@@ -450,6 +459,13 @@ function WarehousesTab() {
           {
             key: 'default', header: 'پیش‌فرض', cell: (w: WarehouseRow) => (
               <Switch checked={w.isDefault} onCheckedChange={() => toggleDefault(w)} aria-label="انبار پیش‌فرض" />
+            ),
+          },
+          {
+            key: 'active', header: 'فعال', cell: (w: WarehouseRow) => (
+              <span title={w.isDefault ? 'انبار پیش‌فرض قابل غیرفعال‌سازی نیست' : undefined}>
+                <Switch checked={w.isActive} disabled={w.isDefault} onCheckedChange={() => toggleActive(w)} aria-label="انبار فعال" />
+              </span>
             ),
           },
           {

@@ -90,7 +90,9 @@ export async function GET(req: NextRequest) {
       balances: balances.map(b => {
         const available = b.physicalQtyBase - b.reservedQtyBase
         return {
-          id: b.id, product: b.product, warehouse: b.warehouse.name,
+          id: b.id,
+          productId: b.productId, // فاز ۳ بخش C — additive برای پیش‌نمایش «قابل فروش» دیالوگ انتقال
+          product: b.product, warehouse: b.warehouse.name,
           physicalBase: b.physicalQtyBase, reservedBase: b.reservedQtyBase, availableBase: available,
           belowReorder: available < b.product.reorderPointBase,
         }
