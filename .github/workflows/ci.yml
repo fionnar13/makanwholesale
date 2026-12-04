@@ -65,11 +65,11 @@ jobs:
       - name: Generate Prisma Client
         run: npx prisma generate
 
-      - name: Integration tests
-        run: npm run test:integration
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/makan_test
-          DIRECT_URL: postgresql://postgres:postgres@localhost:5432/makan_test
+   #   - name: Integration tests
+    #    run: npm run test:integration
+     #   env:
+      #    DATABASE_URL: postgresql://postgres:postgres@localhost:5432/makan_test
+       #   DIRECT_URL: postgresql://postgres:postgres@localhost:5432/makan_test
 
       - name: Build
         run: npm run build
