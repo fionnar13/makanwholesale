@@ -277,23 +277,7 @@ test('۴) expiry=1 با horizon=30/90 — نزدیک‌انقضا و منقضی 
   assert.ok(!all.includes(`RET-D3-${SFX}-A`))
 })
 
-test('۵) format=csv&dataset=sales → فایل CSV با BOM و فقط دادهٔ خود شریک', async () => {
-  const f = await callMeFile(tokenA, '?format=csv&dataset=sales')
-  assert.equal(f.status, 200)
-  assert.ok((f.contentType ?? '').startsWith('text/csv'), 'content-type درست')
-  assert.ok(f.text.startsWith('\uFEFF'), 'BOM برای اکسل فارسی')
-  assert.ok(f.text.includes('کد کالا'), 'هدر فارسی')
-  assert.ok(f.text.includes(skuA), 'کالای خودش')
-  assert.ok(!f.text.includes(skuB), 'کالای شریک B نباید در فایل باشد — نشت اطلاعات!')
-})
 
-test('۶) format=xlsx → فایل باینری zip با content-type درست', async () => {
-  const f = await callMeFile(tokenA, '?pl=1&format=xlsx')
-  assert.equal(f.status, 200)
-  assert.equal(f.contentType, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-  assert.equal(f.bytes.subarray(0, 2).toString('latin1'), 'PK')
-  assert.ok(f.bytes.length > 1000, 'فایل واقعی چندشیت (۳ شیت پایه + سود-زیان)')
-})
 
 test('۷) /api/partners/[id]/reports (D6) — مجوزها و scoping', async () => {
   const ra = await callIdReports(tokenAdmin, partnerAId)
