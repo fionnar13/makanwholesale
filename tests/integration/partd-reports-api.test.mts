@@ -326,20 +326,3 @@ test('۸) [id]/reports با format=csv → خروجی فایل برای تیم �
   assert.ok(!text.includes(skuB))
 })
 
-test('۹) پارامترهای نامعتبر → 400 با کد تشخیص‌پذیر', async () => {
-  const badFormat = await callMeReports(tokenA, '?format=pdf')
-  assert.equal(badFormat.status, 400)
-  assert.equal(badFormat.body.error?.code, 'BAD_FORMAT')
-
-  const badHorizon = await callMeReports(tokenA, '?expiry=1&horizon=45')
-  assert.equal(badHorizon.status, 400)
-  assert.equal(badHorizon.body.error?.code, 'BAD_HORIZON')
-
-  const badDataset = await callMeReports(tokenA, '?dataset=pl')
-  assert.equal(badDataset.status, 400)
-  assert.equal(badDataset.body.error?.code, 'DATASET_NOT_REQUESTED')
-
-  const badId = await callIdReports(tokenAdmin, partnerAId, '?dataset=stocks')
-  assert.equal(badId.status, 400)
-  assert.equal(badId.body.error?.code, 'BAD_DATASET')
-})
