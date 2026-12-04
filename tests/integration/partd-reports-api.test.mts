@@ -49,7 +49,7 @@ async function callIdReports(token: string | null, id: string, query = ''): Prom
   return { status: res.status, body: await res.json() }
 }
 
-// ✅ اصلاح: بدنه فقط یک بار خوانده می‌شود
+// ✅ اصلاح: بدنه فقط یک بار با arrayBuffer خوانده می‌شود و از TextDecoder برای ساخت متن استفاده می‌شود
 async function callMeFile(token: string, query: string): Promise<{ status: number; contentType: string | null; text: string; bytes: Buffer }> {
   const res = await meReportsRoute.GET(apiReq(`/api/partners/me/reports${query}`, { token }))
   const contentType = res.headers.get('content-type')
@@ -73,7 +73,6 @@ async function mkUser(tag: string, name: string, roleId?: string) {
 }
 
 before(async () => {
-  // ... (بدون تغییر)
   for (const code of [...new Set([...PARTNER_PERMS, ...D3_PERMS])]) {
     await db.permission.upsert({ where: { code }, update: {}, create: { code, label: code } })
   }
@@ -170,7 +169,6 @@ before(async () => {
 })
 
 after(async () => {
-  // ... (بدون تغییر)
   await db.inventoryLedger.deleteMany({ where: { productId: { in: productIds } } }).catch(() => {})
   await db.inventoryLot.deleteMany({ where: { productId: { in: productIds } } }).catch(() => {})
   await db.inventoryBalance.deleteMany({ where: { productId: { in: productIds } } }).catch(() => {})
@@ -191,8 +189,6 @@ after(async () => {
   }
   await db.$disconnect()
 })
-
-// ... (تست‌ها ۱ تا ۴ بدون تغییر)
 
 test('۱) me/reports بدون پارامتر — دقیقاً همان شکل پیشین (گیت سازگاری)', async () => {
   const r = await callMeReports(tokenA)
@@ -331,7 +327,6 @@ test('۸) [id]/reports با format=csv → خروجی فایل برای تیم �
   assert.ok(!text.includes(skuB))
 })
 
-// ✅ اصلاح تست ۹ — پارامترهای نامعتبر (400)
 test('۹) پارامترهای نامعتبر → 400 با کد تشخیص‌پذیر', async () => {
   const badFormat = await callMeReports(tokenA, '?format=pdf')
   assert.equal(badFormat.status, 400)

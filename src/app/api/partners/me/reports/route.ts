@@ -50,26 +50,20 @@ export async function GET(req: NextRequest) {
     }
 
     const datasetParam = url.searchParams.get('dataset')
-    if (datasetParam && formatParam && formatParam.toLowerCase() !== 'json') {
-      const validDatasets = ['inventory', 'sales', 'returns', 'reasons', 'dispositions', 'pl', 'expiry']
-      if (!validDatasets.includes(datasetParam.toLowerCase())) {
-        throw new ApiError(400, 'BAD_DATASET', `dataset باید یکی از ${validDatasets.join('، ')} باشد`)
-      }
-    } else if (datasetParam && !['inventory', 'sales', 'returns', 'reasons', 'dispositions', 'pl', 'expiry'].includes(datasetParam.toLowerCase())) {
-      throw new ApiError(400, 'BAD_DATASET', 'dataset نامعتبر است')
+    const validDatasets = ['inventory', 'sales', 'returns', 'reasons', 'dispositions', 'pl', 'expiry']
+    
+    if (datasetParam && !validDatasets.includes(datasetParam.toLowerCase())) {
+      throw new ApiError(400, 'BAD_DATASET', `dataset باید یکی از ${validDatasets.join('، ')} باشد`)
     }
 
-    // اگر dataset داده شده اما پارامتر مربوطه (reasons/pl/expiry) فعال نشده، خطای 400
     if (datasetParam) {
       const ds = datasetParam.toLowerCase()
       const hasReasons = url.searchParams.get('reasons') === '1'
       const hasPl = url.searchParams.get('pl') === '1'
       const hasExpiry = url.searchParams.get('expiry') === '1'
-      if (ds === 'reasons' && !hasReasons) {
-        throw new ApiError(400, 'DATASET_NOT_REQUESTED', 'dataset=reasons نیاز به پارامتر reasons=1 دارد')
-      }
-      if (ds === 'dispositions' && !hasReasons) {
-        throw new ApiError(400, 'DATASET_NOT_REQUESTED', 'dataset=dispositions نیاز به پارامتر reasons=1 دارد')
+      
+      if ((ds === 'reasons' || ds === 'dispositions') && !hasReasons) {
+        throw new ApiError(400, 'DATASET_NOT_REQUESTED', `dataset=${ds} نیاز به پارامتر reasons=1 دارد`)
       }
       if (ds === 'pl' && !hasPl) {
         throw new ApiError(400, 'DATASET_NOT_REQUESTED', 'dataset=pl نیاز به پارامتر pl=1 دارد')
