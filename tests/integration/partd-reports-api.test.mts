@@ -1,5 +1,4 @@
 // تست یکپارچه گزارش‌های شریک — فاز ۳ بخش D (d3) — فراخوانی مستقیم Route Handlerها
-// با NextRequest واقعی و نشست واقعی در دیتابیس (همان الگوی partb-scope-api.test.mts)
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
@@ -49,7 +48,7 @@ async function callIdReports(token: string | null, id: string, query = ''): Prom
   return { status: res.status, body: await res.json() }
 }
 
-// ✅ اصلاح: بدنه فقط یک بار با arrayBuffer خوانده می‌شود و از TextDecoder برای ساخت متن استفاده می‌شود
+// ✅ اصلاح نهایی: بدنه فقط یک بار با arrayBuffer خوانده می‌شود
 async function callMeFile(token: string, query: string): Promise<{ status: number; contentType: string | null; text: string; bytes: Buffer }> {
   const res = await meReportsRoute.GET(apiReq(`/api/partners/me/reports${query}`, { token }))
   const contentType = res.headers.get('content-type')
