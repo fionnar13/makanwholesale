@@ -1,8 +1,10 @@
-// موتور گزارش شریک تجاری — فاز ۳ بخش D (d2)
+// موتور گزارش شریک تجاری — فاز ۳ بخش D (d2 + d3)
 //
 // سازندهٔ گزارش مشترک بین دو مسیر API (سند فاز ۰ بخش ۴):
-//   GET /api/partners/me/reports    — نقش PARTNER (scoping در partner-scope.ts) — مسیر d3 وصل می‌شود
-//   GET /api/partners/[id]/reports  — تیم داخلی با partners.manage (تصمیم D6) — مسیر d3 ساخته می‌شود
+//   GET /api/partners/me/reports    — نقش PARTNER (scoping در partner-scope.ts)
+//   GET /api/partners/[id]/reports  — تیم داخلی با partners.manage (تصمیم D6)
+//
+// d3 — لایهٔ کوئری/خروجی: parsePartnerReportQuery + partnerReportRows/File برای format=csv|xlsx
 //
 // تصمیم‌های تأییدشدهٔ کارفرما (docs/PHASE3_PARTD_PHASE0.md بخش ۸):
 //   D2 — موجودی تجمیعِ همهٔ انبارها (شریک به انبار گره نمی‌خورد)؛ per-warehouse رزروشده و در MVP نادیده
@@ -21,6 +23,8 @@
 // (همان کلیدها، همان مرتب‌سازی‌ها) — پارامترهای جدید فقط کلیدهای additive اضافه می‌کنند.
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { ApiError } from '@/lib/api'
+import { toCSV, toXLSX, exportFileName } from '@/lib/integrations/exporters'
+import type { ColumnType, Dataset, DatasetColumn, DatasetRow } from '@/lib/integrations/datasets'
 
 type Tx = Prisma.TransactionClient | PrismaClient
 
@@ -218,8 +222,9 @@ export async function buildPartnerReport(tx: Tx, params: PartnerReportParams) {
     returnsCount += 1
   }
 
-  // ۴) دلایل عودت (additive — options.reasons): per product + توزیع dispositions
+  // ۴) دلایل عودت (additive — options.reasons): per product + تجمیع کل + توزیع dispositions
   let dispositions: Array<{ disposition: string; qtyBase: number; count: number }> | undefined
+  let byReason: ReasonAggregate[] | undefined
   const reasonsFor = (productId: string): ReasonAggregate[] =>
     aggregateReturnsByReason(
       returnItems
@@ -227,6 +232,10 @@ export async function buildPartnerReport(tx: Tx, params: PartnerReportParams) {
         .map(r => ({ qtyBase: r.qtyBase, reason: r.reason, requestReason: r.request.reason })),
     )
   if (o.reasons) {
+    // byReason — تجمیع کل شریک مستقل از کالا (قرارداد d3 کارفرما: returns.byReason)
+    byReason = aggregateReturnsByReason(
+      returnItems.map(r => ({ qtyBase: r.qtyBase, reason: r.reason, requestReason: r.request.reason })),
+    )
     const dispMap = new Map<string, { disposition: string; qtyBase: number; count: number }>()
     for (const r of returnItems) {
       const e = dispMap.get(r.disposition) ?? { disposition: r.disposition, qtyBase: 0, count: 0 }
@@ -389,7 +398,7 @@ export async function buildPartnerReport(tx: Tx, params: PartnerReportParams) {
       count: returnsCount,
       byProduct: [...returnsMap.values()].sort((a, b) => b.qtyBase - a.qtyBase)
         .map(e => (o.reasons ? { ...e, reasons: reasonsFor(e.productId) } : e)),
-      ...(o.reasons ? { dispositions } : {}),
+      ...(o.reasons ? { dispositions, byReason } : {}),
     },
     ...(o.pl ? { pl } : {}),
     ...(o.expiry ? { expiry } : {}),
@@ -397,3 +406,190 @@ export async function buildPartnerReport(tx: Tx, params: PartnerReportParams) {
 }
 
 export type PartnerReport = Awaited<ReturnType<typeof buildPartnerReport>>
+
+// ─── d3 — لایهٔ کوئری HTTP و خروجی فایل (مشترک بین دو مسیر API) ───
+// قرارداد کارفرما: format=csv|xlsx فقط برای خروجی؛ dataset برای CSV تک‌جدولی؛
+// XLSX چندشیت (همهٔ بخش‌های درخواست‌شده). JSON = رفتار پیش‌فرض بدون format.
+
+export type PartnerReportFormat = 'JSON' | 'CSV' | 'XLSX'
+
+export type PartnerReportDataset =
+  | 'inventory' | 'sales' | 'returns' | 'reasons' | 'dispositions' | 'pl' | 'expiry'
+
+export const PARTNER_REPORT_DATASETS: readonly PartnerReportDataset[] = [
+  'inventory', 'sales', 'returns', 'reasons', 'dispositions', 'pl', 'expiry',
+]
+
+const EXPIRY_HORIZONS = [30, 60, 90] // D5
+
+export type PartnerReportQuery = {
+  options: PartnerReportOptions
+  format: PartnerReportFormat
+  dataset: PartnerReportDataset
+}
+
+/**
+ * تجزیهٔ پارامترهای کوئری دو مسیر گزارش — additive و سخت‌گیر روی مقادیر نامعتبر (400 صریح).
+ *   reasons=1 | pl=1 | expiry=1 | warehouse=1 (رزروشده — D2، در MVP نادیده)
+ *   horizon=30|60|90 (پیش‌فرض ۹۰) | format=csv|xlsx|json | dataset (پیش‌فرض inventory)
+ */
+export function parsePartnerReportQuery(url: URL): PartnerReportQuery {
+  const flag = (k: string) => url.searchParams.get(k) === '1'
+  const options: PartnerReportOptions = {
+    reasons: flag('reasons'),
+    pl: flag('pl'),
+    expiry: flag('expiry'),
+    warehouse: flag('warehouse'), // D2: رزروشده — در MVP نادیده گرفته می‌شود
+  }
+  const horizonRaw = url.searchParams.get('horizon')?.trim()
+  if (horizonRaw) {
+    const h = Number(horizonRaw)
+    if (!EXPIRY_HORIZONS.includes(h)) {
+      throw new ApiError(400, 'BAD_HORIZON', 'افق انقضا فقط ۳۰ یا ۶۰ یا ۹۰ روز است (D5)')
+    }
+    options.horizonDays = h
+  }
+  const formatRaw = (url.searchParams.get('format') ?? '').trim().toUpperCase()
+  if (formatRaw && !['JSON', 'CSV', 'XLSX'].includes(formatRaw)) {
+    throw new ApiError(400, 'BAD_FORMAT', 'فرمت خروجی فقط csv یا xlsx است (بدون format = JSON)')
+  }
+  const format = (formatRaw || 'JSON') as PartnerReportFormat
+  const datasetRaw = (url.searchParams.get('dataset') ?? '').trim().toLowerCase()
+  const dataset = (datasetRaw || 'inventory') as PartnerReportDataset
+  if (!PARTNER_REPORT_DATASETS.includes(dataset)) {
+    throw new ApiError(400, 'BAD_DATASET', `dataset باید یکی از باشد: ${PARTNER_REPORT_DATASETS.join('، ')}`)
+  }
+  return { options, format, dataset }
+}
+
+const pc = (label: string, field: string, type: ColumnType = 'string'): DatasetColumn => ({ label, field, type })
+
+/** ستون‌های فارسی CSV/XLSX — هم‌قرارداد با دیتاست‌های سامانه (datasets.ts) */
+export const PARTNER_REPORT_COLUMNS: Record<PartnerReportDataset, DatasetColumn[]> = {
+  inventory: [
+    pc('کالا', 'name'), pc('کد کالا', 'sku'), pc('واحد پایه', 'baseUnitName'),
+    pc('موجودی فیزیکی', 'physicalBase', 'number'),
+    pc('رزرو', 'reservedBase', 'number'),
+    pc('قابل فروش', 'availableBase', 'number'),
+  ],
+  sales: [
+    pc('کالا', 'name'), pc('کد کالا', 'sku'),
+    pc('مقدار (واحد پایه)', 'qtyBase', 'number'),
+    pc('درآمد (ریال)', 'revenueRls', 'number'),
+  ],
+  returns: [
+    pc('کالا', 'name'), pc('کد کالا', 'sku'),
+    pc('مقدار مرجوعی', 'qtyBase', 'number'),
+    pc('تعداد ردیف', 'count', 'number'),
+  ],
+  reasons: [
+    pc('کالا', 'name'), pc('کد کالا', 'sku'), pc('دلیل', 'reason'),
+    pc('مقدار', 'qtyBase', 'number'), pc('تعداد', 'count', 'number'),
+  ],
+  dispositions: [
+    pc('وضعیت کنترل کیفیت', 'disposition'),
+    pc('مقدار', 'qtyBase', 'number'), pc('تعداد', 'count', 'number'),
+  ],
+  pl: [
+    pc('کالا', 'name'), pc('کد کالا', 'sku'),
+    pc('درآمد (ریال)', 'revenueRls', 'number'),
+    pc('بهای تمام‌شده (ریال)', 'cogsRls', 'number'),
+    pc('ارزش مرجوعی (ریال)', 'returnsValueRls', 'number'),
+    pc('اعتبار مرجوعی RESTOCK (ریال)', 'returnsCogsRls', 'number'),
+    pc('سود ناخالص تخمینی (ریال)', 'grossEstimatedRls', 'number'),
+  ],
+  expiry: [
+    pc('کالا', 'name'), pc('کد کالا', 'sku'), pc('انبار', 'warehouse'), pc('لات', 'lotNo'),
+    pc('مانده', 'remainingBase', 'number'), pc('انقضا', 'expiresAt'),
+    pc('وضعیت', 'state'), pc('بهای واحد (ریال)', 'costRls', 'number'),
+  ],
+}
+
+/**
+ * تخت‌کردن گزارش به سطرهای DatasetRow برای CSV.
+ * datasetهای بخش‌های additive فقط با پارامتر متناظر مجازند — وگرنه 400 صریح (نه جدول خالی بی‌صدا).
+ */
+export function partnerReportRows(report: PartnerReport, dataset: PartnerReportDataset): DatasetRow[] {
+  if ((dataset === 'reasons' || dataset === 'dispositions') && !('dispositions' in report.returns)) {
+    throw new ApiError(400, 'DATASET_NOT_REQUESTED', 'برای dataset=reasons یا dispositions پارامتر reasons=1 لازم است')
+  }
+  if (dataset === 'pl' && !('pl' in report)) {
+    throw new ApiError(400, 'DATASET_NOT_REQUESTED', 'برای dataset=pl پارامتر pl=1 لازم است')
+  }
+  if (dataset === 'expiry' && !('expiry' in report)) {
+    throw new ApiError(400, 'DATASET_NOT_REQUESTED', 'برای dataset=expiry پارامتر expiry=1 لازم است')
+  }
+  switch (dataset) {
+    case 'inventory':
+      return report.inventory.map(e => ({
+        name: e.name, sku: e.sku, baseUnitName: e.baseUnitName,
+        physicalBase: e.physicalBase, reservedBase: e.reservedBase, availableBase: e.availableBase,
+      }))
+    case 'sales':
+      return report.sales.byProduct.map(e => ({
+        name: e.name, sku: e.sku, qtyBase: e.qtyBase, revenueRls: e.revenueRls,
+      }))
+    case 'returns':
+      return report.returns.byProduct.map(e => ({
+        name: e.name, sku: e.sku, qtyBase: e.qtyBase, count: e.count,
+      }))
+    case 'reasons':
+      return report.returns.byProduct.flatMap(e =>
+        (('reasons' in e ? e.reasons : []) as ReasonAggregate[]).map(r => ({
+          name: e.name, sku: e.sku, reason: r.reason, qtyBase: r.qtyBase, count: r.count,
+        })),
+      )
+    case 'dispositions':
+      return (report.returns.dispositions ?? []).map(d => ({
+        disposition: d.disposition, qtyBase: d.qtyBase, count: d.count,
+      }))
+    case 'pl':
+      return (report.pl?.byProduct ?? []).map(e => ({
+        name: e.name, sku: e.sku,
+        revenueRls: e.revenueRls, cogsRls: e.cogsRls,
+        returnsValueRls: e.returnsValueRls, returnsCogsRls: e.returnsCogsRls,
+        grossEstimatedRls: e.grossEstimatedRls,
+      }))
+    case 'expiry':
+      return [...(report.expiry?.near ?? []), ...(report.expiry?.expired ?? [])].map(l => ({
+        name: l.name, sku: l.sku, warehouse: l.warehouse, lotNo: l.lotNo,
+        remainingBase: l.remainingBase, expiresAt: l.expiresAt ? l.expiresAt.toISOString() : '',
+        state: l.state, costRls: l.costRls,
+      }))
+  }
+}
+
+/** شیت‌های XLSX — سه بخش پایه همیشه + بخش‌های additive فقط وقتی درخواست شده‌اند */
+export function partnerReportWorkbook(report: PartnerReport): Array<{ dataset: Dataset; rows: DatasetRow[] }> {
+  const mk = (key: PartnerReportDataset, label: string): { dataset: Dataset; rows: DatasetRow[] } => ({
+    // toXLSX فقط label و columns را می‌خواند — بقیهٔ اعضای Dataset متد exportRows/jsonExport اند که اینجا کاربرد ندارند
+    dataset: { key: `partner-${key}`, label, columns: PARTNER_REPORT_COLUMNS[key] } as unknown as Dataset,
+    rows: partnerReportRows(report, key),
+  })
+  const sheets = [mk('inventory', 'موجودی شریک'), mk('sales', 'فروش شریک'), mk('returns', 'عودت شریک')]
+  if ('dispositions' in report.returns) sheets.push(mk('reasons', 'دلایل عودت'), mk('dispositions', 'وضعیت QC عودت'))
+  if ('pl' in report) sheets.push(mk('pl', 'سود-زیان تخمینی'))
+  if ('expiry' in report) sheets.push(mk('expiry', 'انقضا'))
+  return sheets
+}
+
+/** ساخت فایل خروجی (CSV تک‌جدولی یا XLSX چندشیت) — مسیرها فقط NextResponse می‌سازند */
+export async function partnerReportFile(
+  report: PartnerReport,
+  q: PartnerReportQuery,
+  partnerId: string,
+): Promise<{ name: string; contentType: string; body: Buffer | string }> {
+  if (q.format === 'CSV') {
+    return {
+      name: exportFileName([`partner-${partnerId}-${q.dataset}`], 'CSV'),
+      contentType: 'text/csv; charset=utf-8',
+      body: toCSV(partnerReportRows(report, q.dataset), PARTNER_REPORT_COLUMNS[q.dataset]),
+    }
+  }
+  const buf = await toXLSX(partnerReportWorkbook(report))
+  return {
+    name: exportFileName([`partner-${partnerId}-report`], 'XLSX'),
+    contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    body: buf,
+  }
+}

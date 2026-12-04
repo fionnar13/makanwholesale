@@ -345,6 +345,11 @@ test('۱۶) buildPartnerReport — options.reasons: fallback نامشخص + disp
     { disposition: 'RESTOCK', qtyBase: 2, count: 1 },
     { disposition: 'SCRAP', qtyBase: 1, count: 1 },
   ])
+  // d3 — byReason تجمیع کل شریک (قرارداد d3): آسیب در حمل (۲) سپس تاریخ انقضا (۱)
+  assert.deepEqual(res.returns.byReason, [
+    { reason: 'آسیب در حمل', qtyBase: 2, count: 1 },
+    { reason: 'تاریخ انقضا', qtyBase: 1, count: 1 },
+  ])
   // بدون pl/expiry
   assert.equal(res.pl, undefined)
   assert.equal(res.expiry, undefined)
@@ -419,19 +424,145 @@ test('۲۱) قرارداد schema — همهٔ فیلدهای مورد استف�
   assert.equal(schema.includes('telegramChatId'), false)
 })
 
-test('۲۲) قرارداد منابع — موتور گزارش با الگوی مسیر فعلی هم‌قرارداد است', () => {
+test('۲۲) قرارداد منابع — سازندهٔ مشترک الگوی مسیرها است (d3: هر دو مسیر از یک موتور می‌خوانند)', () => {
   const lib = src('src/lib/partner-reports.ts')
   // COGS فقط روی حرکت OUT (الگوی /api/dashboard)
   assert.match(lib, /movement: 'OUT'/)
   // D5 — افق پیش‌فرض ۹۰ روز
   assert.match(lib, /DEFAULT_HORIZON_DAYS = 90/)
-  // فرمول D3 و برچسب نامشخص
+  // وضعیت‌های فروش و مرتب‌سازی‌ها حالا در موتور مشترک‌اند
+  assert.match(lib, /'DELIVERED', 'COMPLETED'/)
+  assert.match(lib, /b\.availableBase - a\.availableBase/)
+  assert.match(lib, /b\.revenueRls - a\.revenueRls/)
+  assert.match(lib, /b\.qtyBase - a\.qtyBase/)
   assert.ok(lib.includes('grossEstimatedRls'))
   assert.ok(lib.includes(UNKNOWN_REASON_LABEL))
-  // گیت سازگاری — مسیر فعلی همچنان DELIVERED/COMPLETED و مرتب‌سازی‌های همین موتور را دارد
-  const route = src('src/app/api/partners/me/reports/route.ts')
-  assert.match(route, /'DELIVERED', 'COMPLETED'/)
-  assert.match(route, /b\.availableBase - a\.availableBase/)
-  assert.match(route, /b\.revenueRls - a\.revenueRls/)
-  assert.match(route, /b\.qtyBase - a\.qtyBase/)
+  // مسیر me/reports — بدون منطق تجمیع تکراری؛ سازندهٔ مشترک + گیت سازگاری مستند
+  const meRoute = src('src/app/api/partners/me/reports/route.ts')
+  assert.match(meRoute, /buildPartnerReport/)
+  assert.ok(!meRoute.includes("'DELIVERED'"), 'تجمیع فقط در موتور مشترک است')
+  assert.match(meRoute, /reports\.view\.own/)
+  // مسیر مدیریتی جدید (D6) — partners.manage + همان سازنده + alias profitLoss
+  const idRoute = src('src/app/api/partners/[id]/reports/route.ts')
+  assert.match(idRoute, /buildPartnerReport/)
+  assert.match(idRoute, /partners\.manage/)
+  assert.match(idRoute, /profitLoss/)
+})
+
+// ===== ۵) d3 — لایهٔ کوئری و خروجی فایل =====
+
+const { parsePartnerReportQuery, partnerReportRows, partnerReportWorkbook, partnerReportFile, PARTNER_REPORT_COLUMNS } = mod as {
+  parsePartnerReportQuery: (url: URL) => { options: Record<string, unknown>; format: string; dataset: string }
+  partnerReportRows: (report: Record<string, any>, dataset: string) => Array<Record<string, unknown>>
+  partnerReportWorkbook: (report: Record<string, any>) => Array<{ dataset: { key: string; label: string } }>
+  partnerReportFile: (report: Record<string, any>, q: { format: string; dataset: string }, partnerId: string) => Promise<{ name: string; contentType: string; body: Buffer | string }>
+  PARTNER_REPORT_COLUMNS: Record<string, Array<{ label: string; field: string }>>
+}
+
+const u = (q: string): URL => new URL(`http://localhost:3000/api/partners/me/reports${q}`)
+
+function codeOf(fn: () => unknown): string {
+  try {
+    fn()
+  } catch (e: any) {
+    return `${e.status ?? ''}:${e.code ?? ''}`
+  }
+  return 'NO_THROW'
+}
+
+test('۲۳) parsePartnerReportQuery — پیش‌فرض‌ها: JSON و dataset=inventory؛ پرچم‌ها و horizon=60 parse می‌شود', () => {
+  const d = parsePartnerReportQuery(u(''))
+  assert.deepEqual(d.options, { reasons: false, pl: false, expiry: false, warehouse: false })
+  assert.equal(d.format, 'JSON')
+  assert.equal(d.dataset, 'inventory')
+
+  const q = parsePartnerReportQuery(u('?reasons=1&pl=1&expiry=1&horizon=60&format=csv&dataset=sales'))
+  assert.deepEqual(q.options, { reasons: true, pl: true, expiry: true, warehouse: false, horizonDays: 60 })
+  assert.equal(q.format, 'CSV')
+  assert.equal(q.dataset, 'sales')
+  // warehouse=1 رزروشده — parse می‌شود ولی در MVP اثری ندارد (D2)
+  const w = parsePartnerReportQuery(u('?warehouse=1'))
+  assert.equal(w.options.warehouse, true)
+})
+
+test('۲۴) parsePartnerReportQuery — مقادیر نامعتبر → 400 صریح با کد تشخیص‌پذیر', () => {
+  assert.equal(codeOf(() => parsePartnerReportQuery(u('?horizon=45'))), '400:BAD_HORIZON')
+  assert.equal(codeOf(() => parsePartnerReportQuery(u('?format=pdf'))), '400:BAD_FORMAT')
+  assert.equal(codeOf(() => parsePartnerReportQuery(u('?dataset=stocks'))), '400:BAD_DATASET')
+})
+
+test('۲۵) partnerReportRows — سه بخش پایه از گزارش default؛ عدد و ستون‌ها هم‌قرارداد', async () => {
+  const tx = makeFakeTx(fullData())
+  const rep = await buildPartnerReport(tx, { partnerId: 'P1', from: FROM, to: TO })
+
+  const inv = partnerReportRows(rep as any, 'inventory')
+  assert.deepEqual(inv[0], { name: 'محصول الف', sku: 'SKU-A', baseUnitName: 'عدد', physicalBase: 130, reservedBase: 25, availableBase: 105 })
+  assert.deepEqual(PARTNER_REPORT_COLUMNS.inventory.map((c: any) => c.field), Object.keys(inv[0]))
+
+  const sales = partnerReportRows(rep as any, 'sales')
+  assert.deepEqual(sales, [
+    { name: 'محصول الف', sku: 'SKU-A', qtyBase: 15, revenueRls: 1_480_000 },
+    { name: 'محصول ب', sku: 'SKU-B', qtyBase: 4, revenueRls: 800_000 },
+  ])
+  const ret = partnerReportRows(rep as any, 'returns')
+  assert.equal(ret.length, 2)
+})
+
+test('۲۶) partnerReportRows — datasetهای additive فقط با پارامتر متناظر؛ وگرنه 400 DATASET_NOT_REQUESTED', async () => {
+  const tx = makeFakeTx(fullData())
+  const def = await buildPartnerReport(tx, { partnerId: 'P1', from: FROM, to: TO })
+  assert.equal(codeOf(() => partnerReportRows(def as any, 'pl')), '400:DATASET_NOT_REQUESTED')
+  assert.equal(codeOf(() => partnerReportRows(def as any, 'reasons')), '400:DATASET_NOT_REQUESTED')
+  assert.equal(codeOf(() => partnerReportRows(def as any, 'expiry')), '400:DATASET_NOT_REQUESTED')
+
+  const tx2 = makeFakeTx(fullData())
+  const all = await buildPartnerReport(tx2, {
+    partnerId: 'P1', from: FROM, to: TO,
+    options: { pl: true, reasons: true, expiry: true, now: NOW },
+  })
+  const pl = partnerReportRows(all as any, 'pl')
+  assert.deepEqual(pl[0], { name: 'محصول الف', sku: 'SKU-A', revenueRls: 1_480_000, cogsRls: 480_000, returnsValueRls: 200_000, returnsCogsRls: 110_000, grossEstimatedRls: 910_000 })
+  const reasons = partnerReportRows(all as any, 'reasons')
+  assert.deepEqual(reasons, [
+    { name: 'محصول الف', sku: 'SKU-A', reason: 'آسیب در حمل', qtyBase: 2, count: 1 },
+    { name: 'محصول ب', sku: 'SKU-B', reason: 'تاریخ انقضا', qtyBase: 1, count: 1 },
+  ])
+  const disp = partnerReportRows(all as any, 'dispositions')
+  assert.equal(disp.length, 2)
+  const exp = partnerReportRows(all as any, 'expiry')
+  assert.equal(exp.length, 3) // دو نزدیک + یک منقضی؛ لات +۲۰۰ روز نیست
+  assert.equal((exp.find(r => r.state === 'EXPIRED') as any).lotNo, 'LOT-102')
+})
+
+test('۲۷) partnerReportWorkbook — سه شیت پایه؛ با همهٔ گزینه‌ها هفت شیت', async () => {
+  const tx = makeFakeTx(fullData())
+  const def = await buildPartnerReport(tx, { partnerId: 'P1', from: FROM, to: TO })
+  assert.deepEqual(partnerReportWorkbook(def as any).map(s => s.dataset.key),
+    ['partner-inventory', 'partner-sales', 'partner-returns'])
+
+  const tx2 = makeFakeTx(fullData())
+  const all = await buildPartnerReport(tx2, {
+    partnerId: 'P1', from: FROM, to: TO,
+    options: { pl: true, reasons: true, expiry: true, now: NOW },
+  })
+  assert.deepEqual(partnerReportWorkbook(all as any).map(s => s.dataset.key),
+    ['partner-inventory', 'partner-sales', 'partner-returns', 'partner-reasons', 'partner-dispositions', 'partner-pl', 'partner-expiry'])
+})
+
+test('۲۸) partnerReportFile — CSV با BOM و هدر فارسی؛ XLSX با جادوگاه zip (PK)', async () => {
+  const tx = makeFakeTx(fullData())
+  const rep = await buildPartnerReport(tx, { partnerId: 'P1', from: FROM, to: TO })
+
+  const csv = await partnerReportFile(rep as any, { format: 'CSV', dataset: 'sales' } as any, 'P1')
+  assert.match(csv.name, /^partner-P1-sales-.*\.csv$/)
+  assert.equal(csv.contentType, 'text/csv; charset=utf-8')
+  assert.ok(typeof csv.body === 'string')
+  assert.ok((csv.body as string).startsWith('\uFEFF'), 'BOM برای اکسل فارسی')
+  assert.ok((csv.body as string).includes('کد کالا'))
+  assert.ok((csv.body as string).includes('SKU-A'))
+
+  const xlsx = await partnerReportFile(rep as any, { format: 'XLSX', dataset: 'inventory' } as any, 'P1')
+  assert.match(xlsx.name, /^partner-P1-report-.*\.xlsx$/)
+  assert.ok(Buffer.isBuffer(xlsx.body))
+  assert.equal((xlsx.body as Buffer).subarray(0, 2).toString('latin1'), 'PK', 'فرمت xlsx = zip')
 })
