@@ -44,12 +44,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # مرحله Typecheck و Lint موقتاً غیرفعال شدند تا خطای فایل IntegrationsView.tsx مانع اجرای تست‌ها نشود
-      # - name: Typecheck
-      #   run: npm run typecheck
-      #
-      # - name: Lint
-      #   run: npm run lint -- --max-warnings=999
+      # مرحله Typecheck و Lint — با تنظیم max-warnings تا خطاهای Lint مانع اجرای تست‌ها نشوند
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint -- --max-warnings=999
 
       - name: Unit tests
         run: npm run test:unit
