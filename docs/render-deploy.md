@@ -8,14 +8,14 @@
 1. مطمئن شوید آخرین تغییرات (شامل `render.yaml`) روی GitHub و شاخهٔ `main` پوش شده است.
 2. در [dashboard.render.com](https://dashboard.render.com) → **New +** → **Blueprint** → ریپو را انتخاب کنید.
 3. Render فایل `render.yaml` را می‌خواند و دو ریسورس نشان می‌دهد:
-   - Web Service: `makan-store` (Node، پلن free)
-   - PostgreSQL: `makan-store-db` (دیتابیس `makan_store`، پلن free)
+   - Web Service: `makan-wholesale` (Node، پلن free)
+   - PostgreSQL: `makan-wholesale-db` (دیتابیس `makan_wholesale`، پلن free)
 4. در فرم Apply، برای متغیرهایی که `sync: false` دارند مقدار وارد کنید:
    - `ADMIN_PASSWORD` — رمز مدیر (مثلاً `Admin#1404`). **حتماً مقدار بدهید** وگرنه رمز تصادفی ساخته
      می‌شود که در فایل موقت ذخیره شده و بعد از دیپلوی قابل بازیابی نیست.
    - `DEMO_USERS_PASSWORD` — رمز ۹ کاربر نمایشی (اختیاری).
 5. **Apply** → بیلد شروع می‌شود (۵ تا ۱۰ دقیقه). لاگ زنده در تب **Events / Logs** همان سرویس است.
-6. بعد از اتمام بیلد، آدرس سرویس مثل `https://makan-store-xxxx.onrender.com` فعال است.
+6. بعد از اتمام بیلد، آدرس سرویس مثل `https://makan-wholesale-xxxx.onrender.com` فعال است.
    ورود مدیر: شمارهٔ `09120000000` + همان `ADMIN_PASSWORD`.
 
 ## Build Command دقیقاً چه می‌کند؟
@@ -28,7 +28,15 @@
 | 4 | `npx prisma db seed` | مدیر اول + نقش‌ها/مجوزها + دادهٔ نمایشی (Idempotent؛ رمز کاربر موجود را تغییر نمی‌دهد) |
 | 5 | `npm run build` | بیلد Next.js |
 
-Start Command: `npm start` یعنی `cross-env NODE_ENV=production next start`.
+Start Command: `NODE_ENV=production node .next/standalone/server.js` — سرور standalone خروجی build
+(اسکریپت post-build فایل‌های `.next/static` و `public` را داخل standalone کپی می‌کند). این حالت با
+`output: standalone` در `next.config` سازگار است؛ برخلاف `next start` هشدار ناسازگاری نمی‌دهد و در
+زمان اجرا به devDependencies وابسته نیست. (راستی‌آزمایی لوکال ۲۰۲۶-۱۲-۰۵: بوت، صفحه ورود، API ورود
+و APIهای نشست‌دار — همه سبز.)
+
+**توجه — اسکجولر داخلی در حالت standalone:** تیک خودکار بکاپ/همگام‌سازی Sheets با خطای باندل
+`exceljs` به‌صورت graceful رد می‌شود (سرویس سالم می‌ماند). برای بکاپ/همگام‌سازی خودکار، cron بیرونی
+به `POST /api/integrations/scheduler/tick` با هدر `x-cron-secret` وصل کنید — راهنما در `docs/integrations.md`.
 
 ## متغیرهای محیطی
 
