@@ -2,7 +2,7 @@
 # تست دود API سامانه بنکداری — سناریوهای حیاتی سند پروژه
 # پیش‌نیاز: دیتابیس تازهٔ seed شده (اعداد موجودی/بدهی زنجیره‌ای تست‌ها به حالت اولیه وابسته‌اند)
 set -uo pipefail
-BASE="http://localhost:3000"
+BASE="${SMOKE_BASE:-http://localhost:3000}"
 JAR_ADMIN=/tmp/jar_admin.txt
 JAR_VISITOR=/tmp/jar_visitor.txt
 rm -f $JAR_ADMIN $JAR_VISITOR
