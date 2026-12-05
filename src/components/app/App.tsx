@@ -2,7 +2,7 @@
 // پوسته اپلیکیشن — احراز هویت، ناوبری، اعلان‌ها، جستجوی سراسری
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Bell, Building2, ClipboardList, FileClock, ImagePlus, LayoutDashboard, LogOut, Map, MessageSquare,
+  Bell, Building2, ClipboardList, FileClock, Handshake, ImagePlus, LayoutDashboard, LogOut, Map, MessageSquare,
   Menu, Package, Receipt, RotateCcw, Route, Search, Store, Truck, UserCog, Warehouse, BarChart3, Smartphone, Database, Plug, Bike,
 } from 'lucide-react'
 import { apiFetch, JDate, useApiData, StatusBadge, SiteIdentity, UserAvatar, LogoImg, SITE_CHANGED_EVENT } from './kit'
@@ -37,6 +37,7 @@ import DriverApp from './DriverApp'
 import DeliveriesView from './DeliveriesView'
 import StorefrontView from './StorefrontView'
 import ProfileAvatarDialog from './ProfileAvatarDialog'
+import PartnerDashboard from './PartnerDashboard'
 
 export type SessionUser = {
   id: string
@@ -53,6 +54,7 @@ export type ViewKey =
   | 'dashboard' | 'orders' | 'customers' | 'catalog' | 'storefront' | 'inventory' | 'suppliers'
   | 'finance' | 'returns' | 'visits' | 'reports' | 'messages' | 'users'
   | 'territories' | 'audit' | 'visitor' | 'driver' | 'deliveries' | 'admin-data' | 'integrations'
+  | 'partner'
 
 type NavItem = { key: ViewKey; label: string; icon: typeof Bell; perm?: string; roles?: string[]; tone?: keyof typeof ICON_TONE }
 
@@ -77,6 +79,8 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
     group: 'عملیات روزانه',
     items: [
       { key: 'dashboard', label: 'داشبورد', icon: LayoutDashboard, perm: 'dashboard.view', tone: 'emerald' },
+      // پنل شریک تجاری — فقط نقش PARTNER (رفع باگ UX nav خالی: شریک فقط ۴ مجوز own دارد و هیچ آیتم nav دیگری برایش نمی‌آمد)
+      { key: 'partner', label: 'پنل شریک تجاری', icon: Handshake, roles: ['PARTNER'], tone: 'teal' },
       { key: 'visitor', label: 'اپ ویزیتور', icon: Smartphone, roles: ['VISITOR'], tone: 'orange' },
       { key: 'driver', label: 'اپ راننده', icon: Bike, perm: 'deliveries.view.own', tone: 'cyan' },
       { key: 'deliveries', label: 'مأموریت‌های پخش', icon: Route, perm: 'deliveries.manage', tone: 'violet' },
@@ -107,7 +111,9 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
     group: 'سیستم',
     items: [
       { key: 'messages', label: 'پیام‌ها', icon: MessageSquare, perm: 'messages.use', tone: 'sky' },
-      { key: 'admin-data', label: 'پنل مدیریت داده‌ها', icon: Database, perm: 'users.manage', tone: 'amber' },
+      // پنل مدیریت داده‌ها — تب شرکای تجاری SALES_MANAGER را هم پوشش می‌دهد (partners.manage)؛
+      // داخل خود پنل، تب‌های دیگر با users.manage و تب شرکا با partners.manage گیت می‌خورند
+      { key: 'admin-data', label: 'پنل مدیریت داده‌ها', icon: Database, roles: ['ADMIN', 'SALES_MANAGER'], tone: 'amber' },
       { key: 'integrations', label: 'تنظیمات یکپارچه‌سازی', icon: Plug, perm: 'users.manage', tone: 'emerald' },
       { key: 'users', label: 'کاربران و نقش‌ها', icon: UserCog, perm: 'users.manage', tone: 'violet' },
       { key: 'audit', label: 'سوابق سیستم', icon: FileClock, perm: 'audit.view', tone: 'stone' },
@@ -136,6 +142,7 @@ const VIEW_TITLES: Record<ViewKey, string> = {
   deliveries: 'مأموریت‌های پخش',
   'admin-data': 'پنل مدیریت داده‌ها',
   integrations: 'تنظیمات یکپارچه‌سازی',
+  partner: 'پنل شریک تجاری',
 }
 
 type SearchResult = {
@@ -180,6 +187,8 @@ export default function App() {
     if (h !== 'dashboard') return h
     if (u.roles.includes('VISITOR') && !u.permissions.includes('orders.confirm')) return 'visitor'
     if (u.roles.includes('DRIVER') && !u.permissions.includes('dashboard.view')) return 'driver'
+    // شریک تجاری بدون داشبورد مدیریتی — مستقیم به پنل خودش می‌رود (الگوی ویزیتور/راننده)
+    if (u.roles.includes('PARTNER') && !u.permissions.includes('dashboard.view')) return 'partner'
     return h
   }, [])
 
@@ -334,6 +343,7 @@ export default function App() {
       case 'visitor': return <VisitorApp user={user} go={go} />
       case 'driver': return <DriverApp user={user} go={go} />
       case 'deliveries': return <DeliveriesView user={user} />
+      case 'partner': return <PartnerDashboard />
       default: return <DashboardView user={user} go={go} />
     }
   }

@@ -13,10 +13,11 @@ import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Tags, BadgeCheck, Warehouse, Users, Images, Settings2 } from 'lucide-react'
+import { Tags, BadgeCheck, Warehouse, Users, Images, Settings2, Handshake } from 'lucide-react'
 import { Plus, RefreshCw, Lock, Pencil, Trash2, ArrowUpRight, ImagePlus, Globe, Loader2, LayoutPanelTop, ChevronUp, ChevronDown, KeyRound, LogIn, Smartphone } from 'lucide-react'
 import { Slider } from '@/components/ui/slider'
 import { toast } from 'sonner'
+import { PartnersTab } from './PartnerReportView'
 
 type TableStat = { key: string; label: string; count: number; hint: string; view: string | null }
 type OverviewData = { tables: TableStat[] }
@@ -30,48 +31,65 @@ type SettingRow = { key: string; value: string; isSystemCounter: boolean; update
 type GoFn = (v: ViewKeyLike) => void
 
 export default function AdminDataView({ user, go }: { user: SessionUserLike; go: GoFn }) {
-  const [tab, setTab] = useState('overview')
-  const { data, loading, error, reload } = useApiData<OverviewData>('/api/admin/overview')
+  // گیت تب‌ها: تب‌های دادهٔ پایه = users.manage (مانند قبل)؛ تب شرکای تجاری = partners.manage
+  // (مدیر فروش partners.manage دارد اما users.manage ندارد — d4: پنل برای او فقط تب شرکا را نشان می‌دهد)
+  const canUsers = user.permissions.includes('users.manage')
+  const canPartners = user.permissions.includes('partners.manage')
+  const [tab, setTab] = useState(() => (canPartners && !canUsers ? 'partners' : 'overview'))
+  // نمای کلی فقط برای دارندهٔ users.manage خوانده می‌شود (SALES_MANAGER → 403 بی‌معنا)
+  const { data, loading, error, reload } = useApiData<OverviewData>(canUsers ? '/api/admin/overview' : null)
 
   return (
     <div>
       <PageHeader
         title="پنل مدیریت داده‌ها"
-        desc="مدیریت مستقیم داده‌های پایه دیتابیس — فقط برای مدیر کل؛ همه تغییرات در سوابق سیستم (Audit) ثبت می‌شود"
+        desc={canUsers
+          ? "مدیریت مستقیم داده‌های پایه دیتابیس — همه تغییرات در سوابق سیستم (Audit) ثبت می‌شود"
+          : "مدیریت شرکای تجاری — فهرست، ایجاد، ویرایش و گزارش هر شریک"}
         actions={<Button variant="outline" size="sm" onClick={reload}><RefreshCw className="h-4 w-4 ml-1" /> به‌روزرسانی</Button>}
       />
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex-wrap h-auto">
-          <TabsTrigger value="overview" className="gap-1.5"><LayoutPanelTop className="h-3.5 w-3.5" /> نمای کلی</TabsTrigger>
-          <TabsTrigger value="categories" className="gap-1.5"><Tags className="h-3.5 w-3.5" /> دسته‌بندی‌ها</TabsTrigger>
-          <TabsTrigger value="brands" className="gap-1.5"><BadgeCheck className="h-3.5 w-3.5" /> برندها</TabsTrigger>
-          <TabsTrigger value="warehouses" className="gap-1.5"><Warehouse className="h-3.5 w-3.5" /> انبارها</TabsTrigger>
-          <TabsTrigger value="employees" className="gap-1.5"><Users className="h-3.5 w-3.5" /> کارمندان</TabsTrigger>
-          <TabsTrigger value="site" className="gap-1.5"><Globe className="h-3.5 w-3.5" /> وب‌سایت</TabsTrigger>
-          <TabsTrigger value="banners" className="gap-1.5"><Images className="h-3.5 w-3.5" /> بنرهای فروشگاه</TabsTrigger>
-          <TabsTrigger value="google" className="gap-1.5"><KeyRound className="h-3.5 w-3.5" /> ورود با گوگل</TabsTrigger>
-          <TabsTrigger value="login" className="gap-1.5"><LogIn className="h-3.5 w-3.5" /> صفحه ورود</TabsTrigger>
-          <TabsTrigger value="settings" className="gap-1.5"><Settings2 className="h-3.5 w-3.5" /> تنظیمات</TabsTrigger>
+          {canUsers && (<>
+            <TabsTrigger value="overview" className="gap-1.5"><LayoutPanelTop className="h-3.5 w-3.5" /> نمای کلی</TabsTrigger>
+            <TabsTrigger value="categories" className="gap-1.5"><Tags className="h-3.5 w-3.5" /> دسته‌بندی‌ها</TabsTrigger>
+            <TabsTrigger value="brands" className="gap-1.5"><BadgeCheck className="h-3.5 w-3.5" /> برندها</TabsTrigger>
+            <TabsTrigger value="warehouses" className="gap-1.5"><Warehouse className="h-3.5 w-3.5" /> انبارها</TabsTrigger>
+            <TabsTrigger value="employees" className="gap-1.5"><Users className="h-3.5 w-3.5" /> کارمندان</TabsTrigger>
+            <TabsTrigger value="site" className="gap-1.5"><Globe className="h-3.5 w-3.5" /> وب‌سایت</TabsTrigger>
+            <TabsTrigger value="banners" className="gap-1.5"><Images className="h-3.5 w-3.5" /> بنرهای فروشگاه</TabsTrigger>
+            <TabsTrigger value="google" className="gap-1.5"><KeyRound className="h-3.5 w-3.5" /> ورود با گوگل</TabsTrigger>
+            <TabsTrigger value="login" className="gap-1.5"><LogIn className="h-3.5 w-3.5" /> صفحه ورود</TabsTrigger>
+            <TabsTrigger value="settings" className="gap-1.5"><Settings2 className="h-3.5 w-3.5" /> تنظیمات</TabsTrigger>
+          </>)}
+          {canPartners && (
+            <TabsTrigger value="partners" className="gap-1.5"><Handshake className="h-3.5 w-3.5" /> شرکای تجاری</TabsTrigger>
+          )}
         </TabsList>
 
-        <TabsContent value="overview" className="mt-4">
-          {error ? (
-            <p className="text-sm text-rose-600 py-6 text-center">{error}</p>
-          ) : (
-            <OverviewTab tables={data?.tables ?? []} loading={loading} go={go} />
-          )}
-        </TabsContent>
+        {canUsers && (<>
+          <TabsContent value="overview" className="mt-4">
+            {error ? (
+              <p className="text-sm text-rose-600 py-6 text-center">{error}</p>
+            ) : (
+              <OverviewTab tables={data?.tables ?? []} loading={loading} go={go} />
+            )}
+          </TabsContent>
 
-        <TabsContent value="categories" className="mt-4"><CategoriesTab /></TabsContent>
-        <TabsContent value="brands" className="mt-4"><BrandsTab /></TabsContent>
-        <TabsContent value="warehouses" className="mt-4"><WarehousesTab /></TabsContent>
-        <TabsContent value="employees" className="mt-4"><EmployeesTab /></TabsContent>
-        <TabsContent value="site" className="mt-4"><SiteSettingsTab /></TabsContent>
-        <TabsContent value="banners" className="mt-4"><BannersTab /></TabsContent>
-        <TabsContent value="google" className="mt-4"><GoogleLoginTab /></TabsContent>
-        <TabsContent value="login" className="mt-4"><LoginSettingsTab /></TabsContent>
-        <TabsContent value="settings" className="mt-4"><SettingsTab /></TabsContent>
+          <TabsContent value="categories" className="mt-4"><CategoriesTab /></TabsContent>
+          <TabsContent value="brands" className="mt-4"><BrandsTab /></TabsContent>
+          <TabsContent value="warehouses" className="mt-4"><WarehousesTab /></TabsContent>
+          <TabsContent value="employees" className="mt-4"><EmployeesTab /></TabsContent>
+          <TabsContent value="site" className="mt-4"><SiteSettingsTab /></TabsContent>
+          <TabsContent value="banners" className="mt-4"><BannersTab /></TabsContent>
+          <TabsContent value="google" className="mt-4"><GoogleLoginTab /></TabsContent>
+          <TabsContent value="login" className="mt-4"><LoginSettingsTab /></TabsContent>
+          <TabsContent value="settings" className="mt-4"><SettingsTab /></TabsContent>
+        </>)}
+        {canPartners && (
+          <TabsContent value="partners" className="mt-4"><PartnersTab user={user} /></TabsContent>
+        )}
       </Tabs>
     </div>
   )
