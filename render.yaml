@@ -33,8 +33,9 @@ services:
     #   5) npm run build        بیلد Next.js (next build + کپی خروجی standalone)
     buildCommand: npm install && npx prisma generate && npx prisma db push && npx prisma db seed && npm run build
 
-    # ── دستور اجرا ── npm start = cross-env NODE_ENV=production next start
-    startCommand: npm start
+    # ── دستور اجرا ── سرور standalone خروجی build — سازگار با output:"standalone"
+    #   (برخلاف next start هشدار ناسازگاری نمی‌دهد و در زمان اجرا به devDependencies وابسته نیست)
+    startCommand: NODE_ENV=production node .next/standalone/server.js
 
     # ── متغیرهای محیطی ──
     envVars:
