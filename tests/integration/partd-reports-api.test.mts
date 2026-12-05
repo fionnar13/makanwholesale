@@ -54,7 +54,7 @@ async function callMeFile(token: string, query: string): Promise<{ status: numbe
   const contentType = res.headers.get('content-type')
   const arrayBuffer = await res.arrayBuffer()
   const bytes = Buffer.from(arrayBuffer)
-  const text = new TextDecoder('utf-8').decode(bytes)
+  const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes)
   return { status: res.status, contentType, text, bytes }
 }
 
