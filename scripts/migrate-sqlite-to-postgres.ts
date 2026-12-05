@@ -66,7 +66,7 @@ const TABLES = [
 const delegate = (model: string) => model[0].toLowerCase() + model.slice(1)
 
 // متادیتای انواع هر مدل از DMMF کلاینت تولیدشده
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+ 
 const dmmfModels: any[] = (Prisma as any).dmmf?.datamodel?.models ?? []
 const fieldMeta = new Map<string, Map<string, 'boolean' | 'datetime' | 'other'>>()
 for (const m of dmmfModels) {
@@ -133,7 +133,7 @@ async function main() {
   // ۲) کنترل خالی بودن مقصد — جلوگیری از تداخل با Seed
   let existing = 0
   for (const t of TABLES) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+     
     const n = await (db as any)[delegate(t)].count()
     existing += n
   }
@@ -157,7 +157,7 @@ async function main() {
       let done = 0
       for (let i = 0; i < rows.length; i += 500) {
         const chunk = rows.slice(i, i + 500).map((r) => convert(t, r))
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+         
         await (tx as any)[delegate(t)].createMany({ data: chunk })
         done += chunk.length
       }
@@ -170,7 +170,7 @@ async function main() {
   console.log('\n== راستی‌آزمایی ==')
   let mismatch = 0
   for (const [t, n] of Object.entries(inserted)) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+     
     const target = await (db as any)[delegate(t)].count()
     const src = rowsByTable.get(t)?.length ?? 0
     if (target !== src) { mismatch++; console.log(`   ✗ ${t}: مبدا ${src} ≠ مقصد ${target}`) }

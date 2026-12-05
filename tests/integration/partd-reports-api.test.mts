@@ -279,6 +279,24 @@ test('۴) expiry=1 با horizon=30/90 — نزدیک‌انقضا و منقضی 
 
 
 
+test('۵) format=csv&dataset=sales → فایل CSV با BOM و فقط دادهٔ خود شریک', async () => {
+  const f = await callMeFile(tokenA, '?format=csv&dataset=sales')
+  assert.equal(f.status, 200)
+  assert.ok((f.contentType ?? '').startsWith('text/csv'), 'content-type درست')
+  assert.ok(f.text.startsWith('\uFEFF'), 'BOM برای اکسل فارسی')
+  assert.ok(f.text.includes('کد کالا'), 'هدر فارسی')
+  assert.ok(f.text.includes(skuA), 'کالای خودش')
+  assert.ok(!f.text.includes(skuB), 'کالای شریک B نباید در فایل باشد — نشت اطلاعات!')
+})
+
+test('۶) format=xlsx → فایل باینری zip با content-type درست', async () => {
+  const f = await callMeFile(tokenA, '?pl=1&format=xlsx')
+  assert.equal(f.status, 200)
+  assert.equal(f.contentType, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  assert.equal(f.bytes.subarray(0, 2).toString('latin1'), 'PK')
+  assert.ok(f.bytes.length > 1000, 'فایل واقعی چندشیت (۳ شیت پایه + سود-زیان)')
+})
+
 test('۷) /api/partners/[id]/reports (D6) — مجوزها و scoping', async () => {
   const ra = await callIdReports(tokenAdmin, partnerAId)
   assert.equal(ra.status, 200)
@@ -310,3 +328,21 @@ test('۸) [id]/reports با format=csv → خروجی فایل برای تیم �
   assert.ok(!text.includes(skuB))
 })
 
+
+test('۹) پارامترهای نامعتبر → 400 با کد تشخیص‌پذیر', async () => {
+  const badFormat = await callMeReports(tokenA, '?format=pdf')
+  assert.equal(badFormat.status, 400)
+  assert.equal(badFormat.body.error?.code, 'BAD_FORMAT')
+
+  const badHorizon = await callMeReports(tokenA, '?expiry=1&horizon=45')
+  assert.equal(badHorizon.status, 400)
+  assert.equal(badHorizon.body.error?.code, 'BAD_HORIZON')
+
+  const badDataset = await callMeReports(tokenA, '?dataset=pl')
+  assert.equal(badDataset.status, 400)
+  assert.equal(badDataset.body.error?.code, 'DATASET_NOT_REQUESTED')
+
+  const badId = await callIdReports(tokenAdmin, partnerAId, '?dataset=stocks')
+  assert.equal(badId.status, 400)
+  assert.equal(badId.body.error?.code, 'BAD_DATASET')
+})
