@@ -44,12 +44,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # مرحله Typecheck و Lint — با تنظیم max-warnings تا خطاهای Lint مانع اجرای تست‌ها نشوند
-    #  - name: Typecheck
-     #   run: npm run typecheck
+      # مرحله Typecheck و Lint — بازگشت به کار (fix/ci-restore):
+      # Typecheck سخت است (خطا = شکست CI)؛ Lint با max-warnings بالا فقط روی خطاها سخت است، نه هشدارها
+      - name: Typecheck
+        run: npm run typecheck
 
-      #- name: Lint
-       # run: npm run lint -- --max-warnings=999
+      - name: Lint
+        run: npm run lint -- --max-warnings=999
 
       - name: Unit tests
         run: npm run test:unit
@@ -57,7 +58,17 @@ jobs:
       - name: Wait for PostgreSQL
         run: |
           echo "Waiting for PostgreSQL to be ready..."
-          sleep 10
+          # pg_isready اگر نصب بود → polling واقعی؛ وگرنه fallback به sleep (health-cmd کانتینر هم pg_isready است)
+          if command -v pg_isready >/dev/null 2>&1; then
+            for i in $(seq 1 30); do
+              pg_isready -h localhost -p 5432 -U postgres && break
+              sleep 2
+            done
+            pg_isready -h localhost -p 5432 -U postgres || (echo "PostgreSQL not ready after 60s" && exit 1)
+          else
+            echo "pg_isready در runner نصب نیست — fallback به sleep"
+            sleep 10
+          fi
 
       - name: Prepare test database
         run: npx prisma db push --skip-generate

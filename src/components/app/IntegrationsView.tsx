@@ -181,7 +181,8 @@ function DriveTab({ ov, reload, user }: { ov: Overview; reload: () => void; user
       const res = await apiFetch<{ ok: boolean; message: string }>('/api/integrations/google-drive', {
         method: 'POST', body: JSON.stringify({ action: act }),
       })
-      res.ok ? toast.success(res.message) : toast.error(res.message)
+      if (res.ok) toast.success(res.message)
+      else toast.error(res.message)
       reload()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'خطا')
@@ -532,7 +533,8 @@ function SheetsTab({ ov, reload, user }: { ov: Overview; reload: () => void; use
     try {
       if (action === 'test') {
         const res = await apiFetch<{ ok: boolean; message: string; sheets?: string[] }>('/api/integrations/sheets', { method: 'POST', body: JSON.stringify({ action: 'test' }) })
-        res.ok ? toast.success(res.message) : toast.error(res.message)
+        if (res.ok) toast.success(res.message)
+        else toast.error(res.message)
       } else if (action === 'sync-export') {
         const res = await apiFetch<{ message: string }>('/api/integrations/sheets', { method: 'POST', body: JSON.stringify({ action: 'sync-export', dataset }) })
         toast.success(res.message)
@@ -692,7 +694,8 @@ function TelegramTab({ ov, reload }: { ov: Overview; reload: () => void }) {
     setBusy('test')
     try {
       const res = await apiFetch<{ ok: boolean; error?: string }>('/api/integrations/telegram', { method: 'POST', body: JSON.stringify({ action: 'test' }) })
-      res.ok ? toast.success('پیام آزمایشی ارسال شد — تلگرام را بررسی کنید') : toast.error(res.error ?? 'ارسال ناموفق بود')
+      if (res.ok) toast.success('پیام آزمایشی ارسال شد — تلگرام را بررسی کنید')
+      else toast.error(res.error ?? 'ارسال ناموفق بود')
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'خطا')
     } finally { setBusy(null) }
