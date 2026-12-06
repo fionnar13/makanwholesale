@@ -1,6 +1,15 @@
 // تولید خروجی در فرمت‌های CSV / XLSX / JSON / TypeScript از دیتاست‌های سامانه
-import ExcelJS from 'exceljs'
+// exceljs فقط در زمان نیاز بارگذاری می‌شود (import پویا) تا شکست لود آن در خروجی standalone
+// هرگز بوت سرور یا اسکجولر را نشکند — فقط ویژگی XLSX با پیام تمیز خطا می‌دهد
+import type { Workbook } from 'exceljs'
 import { getDataset, type Dataset, type DatasetRow } from './datasets'
+
+type ExcelJSModule = typeof import('exceljs')
+async function loadExcelJS(): Promise<ExcelJSModule> {
+  const mod = await import('exceljs')
+  // exceljs ماژول CJS است — بسته به interop باندلر، ماژول روی default یا خود namespace است
+  return ((mod as { default?: ExcelJSModule }).default ?? mod) as ExcelJSModule
+}
 
 export type ExportFormat = 'CSV' | 'XLSX' | 'JSON' | 'TS'
 
@@ -77,7 +86,7 @@ export function toTS(datasets: Array<{ dataset: Dataset; rows: DatasetRow[] }>):
 
 // ── XLSX (هر دیتاست یک شیت — مناسب کاربر غیرفنی) ──
 
-async function rowsToSheet(ws: ExcelJS.Worksheet, rows: DatasetRow[], columns: Array<{ label: string; field: string }>): Promise<void> {
+async function rowsToSheet(ws: ReturnType<Workbook['addWorksheet']>, rows: DatasetRow[], columns: Array<{ label: string; field: string }>): Promise<void> {
   const headerRow = ws.addRow(columns.map(c => c.label))
   headerRow.font = { bold: true }
   headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8F5EE' } }
@@ -96,7 +105,8 @@ async function rowsToSheet(ws: ExcelJS.Worksheet, rows: DatasetRow[], columns: A
 }
 
 export async function toXLSX(datasets: Array<{ dataset: Dataset; rows: DatasetRow[] }>): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook()
+  const { Workbook: WorkbookCtor } = await loadExcelJS()
+  const wb = new WorkbookCtor()
   wb.creator = 'makan-store'
   wb.created = new Date()
   for (const { dataset, rows } of datasets) {

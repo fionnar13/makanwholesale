@@ -88,9 +88,9 @@ async function alertBackupStale(): Promise<void> {
 export function startScheduler(): void {
   if (state.timer) return // قبلاً شروع شده (دابل‌استارت در dev hot-reload)
   if (process.env.INTEGRATIONS_SCHEDULER_DISABLED === '1') return
-  state.timer = setInterval(() => { void tick() }, TICK_MS)
+  state.timer = setInterval(() => { void tick().catch((e) => console.error('[SCHEDULER] خطای tick:', e)) }, TICK_MS)
   // اولین تیک با تأخیر کوتاه تا سرور کاملاً بالا بیاید
-  setTimeout(() => { void tick() }, 15_000)
+  setTimeout(() => { void tick().catch((e) => console.error('[SCHEDULER] خطای tick:', e)) }, 15_000)
   console.log('[SCHEDULER] اسکجولر یکپارچه‌سازی‌ها شروع شد (هر ۶۰ ثانیه)')
 }
 

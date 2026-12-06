@@ -5,7 +5,11 @@ const nextConfig: NextConfig = {
   // خطاهای TypeScript دیگر پنهان نمی‌شوند — `npm run typecheck` در CI نیز اجرا می‌شود
   reactStrictMode: false,
   // کتابخانه‌های سمت سرور یکپارچه‌سازی‌ها — از bundle شدن خروجی standalone خارج می‌شوند
-  serverExternalPackages: ["google-auth-library", "exceljs"],
+  // توجه: exceljs عمداً bundle می‌شود (خارج نیست) — وابستگی‌های ترانزیتیو دوقلو-ESM آن
+  // (generator-function / async-function / ...) را ردیاب standalone ناقص کپی می‌کند و لود
+  // exceljs در runtime می‌شکند؛ bundle شدن یک‌بار برای همیشه حلش می‌کند.
+  // google-auth-library خارج می‌ماند — trace آن کامل است (اسکجولر با آن سبز بوت می‌شود).
+  serverExternalPackages: ["google-auth-library"],
 };
 
 export default nextConfig;

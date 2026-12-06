@@ -1,7 +1,14 @@
 // ورود داده — تجزیه فایل CSV/XLSX/JSON، اعتبارسنجی و پیش‌نمایش، سپس اعمال نهایی
 // جریان کاربر: آپلود فایل → پیش‌نمایش + خطاها → تأیید → اعمال (upsert)
-import ExcelJS from 'exceljs'
+// exceljs فقط در زمان نیاز بارگذاری می‌شود (import پویا) — مثل exporters.ts
+import type { Workbook } from 'exceljs'
 import { getDataset, coerceValue, type DatasetRow } from './datasets'
+
+type ExcelJSModule = typeof import('exceljs')
+async function loadExcelJS(): Promise<ExcelJSModule> {
+  const mod = await import('exceljs')
+  return ((mod as { default?: ExcelJSModule }).default ?? mod) as ExcelJSModule
+}
 
 export type ParsedRow = { row: Record<string, unknown>; errors: Array<{ field: string; message: string }> }
 export type ParseResult = {
@@ -52,8 +59,9 @@ export async function parseImportFile(file: { name: string; body: Buffer }, data
     }
   } else if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
     format = 'XLSX'
-    const wb = new ExcelJS.Workbook()
-    await wb.xlsx.load(buf as unknown as ExcelJS.Buffer)
+    const { Workbook: WorkbookCtor } = await loadExcelJS()
+    const wb = new WorkbookCtor()
+    await wb.xlsx.load(buf as unknown as Parameters<Workbook['xlsx']['load']>[0])
     const ws = wb.worksheets[0]
     if (!ws || ws.rowCount === 0) throw new Error('فایل اکسل خالی است')
     const headers: string[] = []
