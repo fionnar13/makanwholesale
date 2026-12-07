@@ -17,9 +17,9 @@ services:
     # Start Command (با NODE_OPTIONS)
     startCommand: NODE_OPTIONS=--max-old-space-size=256 NODE_ENV=production node .next/standalone/server.js
 
-    # Health Check
-    healthCheckPath: /api
-
+    # healthCheckPath حذف شد: در پلن رایگان، گیت health-check یک deploy سالم را
+    # Failed اعلام کرد (بوت موفق + تیک‌های اسکجولر، روی کامیت 8945bec)؛
+    # تأیید سلامت به‌جای آن از بیرون با scripts/verify-deploy.sh انجام می‌شود.
     envVars:
       - key: DATABASE_URL
         fromDatabase:
