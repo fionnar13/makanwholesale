@@ -318,7 +318,22 @@ async function main() {
   const adminPass = process.env.ADMIN_PASSWORD || genPassword()
   const demoPass = process.env.DEMO_USERS_PASSWORD || 'Demo#1404'
   if (!process.env.ADMIN_PASSWORD) {
-    writeSecretFile('.initial-admin-password.txt', adminPass)
+    try {
+      writeSecretFile('.initial-admin-password.txt', adminPass)
+    } catch (err) {
+      if (process.env.VERCEL) {
+        // فایل‌سیستم Vercel فقط‌خواندنی است — رمز تصادفیِ بدون‌صاحب نساز؛ بیلد را با پیام دقیق بشکن
+        console.error('─'.repeat(60))
+        console.error('ADMIN_PASSWORD در Environment Variables وِرسل تعریف نشده است.')
+        console.error('ذخیرهٔ رمز تصادفی روی فایل‌سیستم فقط‌خواندنی Vercel ممکن نیست،')
+        console.error('و ادامه دادن یعنی رمز مدیریتی که هیچ‌کس نمی‌داند.')
+        console.error('راه‌حل: Vercel → Project → Settings → Environment Variables →')
+        console.error('ADMIN_PASSWORD را برای محیط Production (و ترجیحاً همه) بگذارید و Redeploy کنید.')
+        console.error('─'.repeat(60))
+        process.exit(1)
+      }
+      throw err
+    }
   }
 
   const users: Array<{ phone: string; name: string; roles: string[]; demo?: boolean }> = [
