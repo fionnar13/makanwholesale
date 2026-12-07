@@ -40,7 +40,7 @@ if [[ -z "${NEON_API_KEY:-}" && -f "$KEYFILE" ]]; then
   NEON_API_KEY="$(sed -n 's/^NEON_API_KEY=//p' "$KEYFILE" | head -1 | tr -d '\r')"
 fi
 if [[ -z "${NEON_API_KEY:-}" ]]; then
-  echo "❌ کلید API نیست."
+  echo "[خطا] کلید API نیست."
   echo "   آن را از https://console.neon.tech/app/settings/api-keys بسازید و:"
   echo "   NEON_API_KEY='napi_....' bash scripts/neon-setup.sh"
   exit 1
@@ -50,7 +50,7 @@ umask 077
 mkdir -p "$CFGDIR" download
 
 mask() { sed -E 's#//([^:@/]+):[^@]+@#//\1:***@#;' <<<"$1"; }
-die()  { echo "❌ $*" >&2; exit 1; }
+die()  { echo "[خطا] $*" >&2; exit 1; }
 
 N=(neon --config-dir "$CFGDIR" --no-color)
 
@@ -60,12 +60,12 @@ echo "── گام ۱/۶: صحت‌سنجی کلید و عضویت سازمان
 jq -e --arg org "$ORG" '[.. | objects | select((.id? // "") == $org)] | length > 0' \
   /tmp/neon-orgs.json >/dev/null \
   || die "سازمان $ORG در خروجی orgs list دیده نشد — کلید به اکانت دیگری تعلق دارد؟"
-echo "✓ کلید معتبر و سازمان در دسترس است"
+echo "[ok] کلید معتبر و سازمان در دسترس است"
 
 echo "── گام ۲/۶: ساخت پروژهٔ $PNAME (ناحیهٔ $REGION)"
 if "$N" projects create -o json --org-id "$ORG" --region-id "$REGION" --name "$PNAME" \
      > /tmp/neon-create.json 2>/tmp/neon-create.err; then
-  echo "✓ پروژهٔ نو ساخته شد"
+  echo "[ok] پروژهٔ نو ساخته شد"
 else
   echo "… ساخت ناموفق/موجود — جست‌وجوی پروژهٔ هم‌نام:"
   sed -E 's/:([^@]*)@/:***@/g' /tmp/neon-create.err | head -5
@@ -76,7 +76,7 @@ if [[ -z "$PID" ]]; then
   PID="$(jq -r --arg n "$PNAME" '[.. | objects | select((.name? // "") == $n)][0].id // empty' /tmp/neon-list.json 2>/dev/null || true)"
 fi
 [[ -n "$PID" ]] || die "پروژه ساخته/یافت نشد — خروجی: $(sed -E 's/:([^@]*)@/:***@/g' /tmp/neon-create.err | head -3)"
-echo "✓ پروژه: $PID"
+echo "[ok] پروژه: $PID"
 
 echo "── گام ۳/۶: استخراج رشته‌های اتصال (pooled برای اپ، direct برای Prisma)"
 pull_cs() { "$N" connection-string --project-id "$PID" "$@" 2>/dev/null \
@@ -96,8 +96,8 @@ ensure_ssl() {  # sslmode=require را (در صورت نبود) با ? یا & د
 }
 POOLED="$(ensure_ssl "$POOLED")"
 DIRECT="$(ensure_ssl "$DIRECT")"
-echo "✓ DATABASE_URL (pooled):  $(mask "$POOLED" | cut -c1-52)…"
-echo "✓ DIRECT_URL   (direct):  $(mask "$DIRECT" | cut -c1-52)…"
+echo "[ok] DATABASE_URL (pooled):  $(mask "$POOLED" | cut -c1-52)…"
+echo "[ok] DIRECT_URL   (direct):  $(mask "$DIRECT" | cut -c1-52)…"
 
 echo "── گام ۴/۶: نوشتن .env.local و .env (رمزها فقط در فایل، نه در خروجی)"
 cat > .env.local <<EOF
@@ -116,7 +116,7 @@ chmod 600 .env.local .env
 # نگه‌داری کلید برای اجراهای بعدی (gitignored — قاعدهٔ .env*)
 grep -q '^NEON_API_KEY=' "$KEYFILE" 2>/dev/null \
   || { echo "NEON_API_KEY=$NEON_API_KEY" > "$KEYFILE"; chmod 600 "$KEYFILE"; }
-echo "✓ .env.local (Next.js) و .env (Prisma CLI) نوشته شد — خط sqlite قبلی به‌عنوان کامنت ماند"
+echo "[ok] .env.local (Next.js) و .env (Prisma CLI) نوشته شد — خط sqlite قبلی به‌عنوان کامنت ماند"
 
 echo "── گام ۵/۶: اعمال اسکیمای Prisma روی دیتابیس نو (بدون فایل migration)"
 if [[ "${SKIP_DB_PUSH:-0}" == "1" ]]; then
@@ -129,13 +129,13 @@ echo "── گام ۶/۶: خروجی Vercel"
 {
   echo "# رشته‌های اتصال Neon — برای Environment Variables در Vercel"
   echo "# پروژه: $PNAME ($PID) | سازمان: $ORG | ناحیه: $REGION"
-  echo "# ⚠️ پس از درج در Vercel، این فایل را حذف کنید."
+  echo "# [توجه] پس از درج در Vercel، این فایل را حذف کنید."
   echo "#    در Vercel هر دو متغیر را برای همهٔ محیط‌ها (Production/Preview/Development) بگذارید."
   echo "DATABASE_URL=$POOLED"
   echo "DIRECT_URL=$DIRECT"
 } > download/neon-connection-strings.txt
 chmod 600 download/neon-connection-strings.txt
-echo "✓ download/neon-connection-strings.txt"
+echo "[ok] download/neon-connection-strings.txt"
 echo
 echo "═══ پایان — پنل پروژه: https://console.neon.tech/app/projects/$PID"
 echo "═══ گام بعدی: درج DATABASE_URL و DIRECT_URL در Vercel (docs/vercel-neon.md §۳) سپس Deploy"
