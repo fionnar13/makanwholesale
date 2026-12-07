@@ -7,6 +7,12 @@ import { join } from 'node:path'
 const root = process.cwd()
 const standalone = join(root, '.next', 'standalone')
 
+// روی Vercel خروجی standalone ساخته نمی‌شود (output شرطی است) — این گام بی‌معنی است
+if (process.env.VERCEL) {
+  console.log('[post-build] skipped on Vercel — standalone output is not used there')
+  process.exit(0)
+}
+
 if (!existsSync(standalone)) {
   console.error('[post-build] .next/standalone not found — is output:"standalone" enabled?')
   process.exit(0)

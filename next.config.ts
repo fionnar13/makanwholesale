@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  // روی Vercel خروجی خودش را می‌سازد (VERCEL=1 خودکار ست می‌شود)؛
+  // standalone فقط برای Render/Docker/VPS لازم است
+  output: process.env.VERCEL ? undefined : "standalone",
   // خطاهای TypeScript دیگر پنهان نمی‌شوند — `npm run typecheck` در CI نیز اجرا می‌شود
   reactStrictMode: false,
   // کتابخانه‌های سمت سرور یکپارچه‌سازی‌ها — از bundle شدن خروجی standalone خارج می‌شوند
