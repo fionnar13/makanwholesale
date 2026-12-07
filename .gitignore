@@ -74,3 +74,6 @@ agent-ctx/
 # ── PostgreSQL پرتابل محلی سندباکس (گیت نشود) ──
 /.pglocal/
 db/backups/
+
+# neon cli config (credentials.json Session or API usage artifacts)
+.neon-config/

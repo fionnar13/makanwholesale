@@ -13,13 +13,24 @@
 
 مزیت جانبی: خروجی Vercel از ایران محدود نیست — برای گوگل/تلگرام/OpenRouter معمولاً دیگر به پروکسی خروجی نیاز نیست.
 
-## ۲) گام ۱ — ساخت دیتابیس در Neon
+## ۲) گام ۱ — ساخت دیتابیس (از Vercel Storage — نه کنسول نئون)
 
-1. [neon.tech](https://neon.tech) → Sign Up با GitHub → Create Project (Region: AWS eu-central-1 / فرانکفورت — نزدیک‌ترین به ایران)
-2. از Dashboard دو رشتهٔ اتصال را بردارید:
-   - **Pooled** (میزبانش شامل `-pooler` است) → برای `DATABASE_URL` (اتصال روزمرهٔ اپ)
-   - **Direct** (بدون `-pooler`) → برای `DIRECT_URL` (prisma db push)
-3. به انتهای هر دو رشته `sslmode=require` را اضافه کنید (Neon بدون SSL وصل نمی‌شود).
+> به‌روزرسانی 2026-12-07: اکانت نئون کارفرما فقط-سازمانی است و تنها سازمانش
+> «Vercel: fionnar's projects» (org-shiny-river-66808050) است که Vercel-managed است؛
+> ساخت پروژه با API نئون در آن ممنوع است:
+> `ERROR: action restricted; reason:"organization is managed by Vercel"`
+> خواندن از API مجاز است — پس پس از ساخت، اسکریپت `scripts/neon-setup.sh`
+> رشته‌ها را خودش از API می‌خواند.
+
+1. [vercel.com](https://vercel.com) → تیم → تب **Storage** → **Create Database** → **Neon**
+   - Name: `makanwholesale-db` — Region: **Frankfurt (fra1)** — پلن رایگان
+   - اگر گزینهٔ Connect to project نشان داد، پروژهٔ `makanwholesale` را انتخاب کنید
+     (با اتصال، Vercel خودش envها را تزریق می‌کند)
+2. Vercel هنگام اتصال این envها را تزریق می‌کند:
+   - **DATABASE_URL** (pooled — شامل `-pooler`) → همان اتصال اپ
+   - **DATABASE_URL_UNPOOLED** (direct) → مقدارش را در متغیر **DIRECT_URL** بگذارید (prisma db push)
+3. اگر رشته‌ها را دستی بردارید، به انتهای هر دو `sslmode=require` اضافه کنید
+   (اسکریپت این کار را خودکار انجام می‌دهد).
 
 ## ۳) گام ۲ — Import در Vercel
 
@@ -34,11 +45,9 @@
 | `DEMO_USERS_PASSWORD` | رمز کاربران نمایشی | اگر خالی باشد تصادفی می‌شود |
 | `INTEGRATION_SECRET_KEY` | حداقل ۳۲ کاراکتر تصادفی | هم رمزنگاری یکپارچه‌ها، هم رمز هدر cron (`x-cron-secret`) |
 
-3. Build Command را override کنید (همان جریان اثبات‌شدهٔ Render؛ seed بازنویسی نمی‌کند):
-
-```
-npx prisma generate && npx prisma db push && npx prisma db seed && npm run build
-```
+3. Build Command دیگر نیاز به override دستی ندارد — `vercel.json` داخل ریپو
+   (کامیت‌شده) همین جریان اثبات‌شده را اعمال می‌کند:
+   `npx prisma generate && npx prisma db push && npx prisma db seed && npm run build`
 
 4. Deploy — اولین build چند دقیقه طول می‌کشد؛ `postinstall` خودش `prisma generate` را اجرا می‌کند و `post-build` روی Vercel خودکار رد می‌شود.
 
