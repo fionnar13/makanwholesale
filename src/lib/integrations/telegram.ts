@@ -12,6 +12,7 @@ export const TELEGRAM_EVENTS: Array<{ key: string; label: string; description: s
   { key: 'LOW_STOCK', label: 'کم‌موجودی کالا', description: 'وقتی موجودی کالا از نقطه سفارش کمتر شود' },
   { key: 'RETURN_NEW', label: 'درخواست مرجوعی جدید', description: 'ثبت هر درخواست مرجوعی' },
   { key: 'SHEETS_SYNC_ERROR', label: 'خطای همگام‌سازی Google Sheets', description: 'شکست همگام‌سازی خودکار شیت‌ها' },
+  { key: 'PARTNER_REPORT', label: 'گزارش شریک به کانال', description: 'پس از ارسال فایل گزارش شریک با دکمهٔ «ارسال به کانال»، پیام خلاصه هم ارسال می‌شود' },
 ]
 
 // الگوهای پیش‌فرض پیام‌ها — قابل بازنویسی از پنل با {{placeholders}}
@@ -23,6 +24,7 @@ export const TELEGRAM_DEFAULT_TEMPLATES: Record<string, string> = {
   LOW_STOCK: '📦 کم‌موجودی\nکالا: {{productName}}\nموجودی: {{available}}\nنقطه سفارش: {{reorderPoint}}',
   RETURN_NEW: '↩️ درخواست مرجوعی جدید\nشماره: {{returnNo}}\nمشتری: {{customerName}}',
   SHEETS_SYNC_ERROR: '⚠️ همگام‌سازی Google Sheets ناموفق بود\nخطا: {{error}}',
+  PARTNER_REPORT: '📊 گزارش شریک به کانال ارسال شد\nشریک: {{partnerName}}\nبازه: {{range}}\nفروش بازه: {{salesTotal}}\nفایل: {{fileName}} ({{size}})',
 }
 
 /** جایگذاری متغیرها در الگوی پیام — {{key}} با مقدار جایگزین می‌شود */

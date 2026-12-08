@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { toast } from 'sonner'
-import { FileDown, FileSpreadsheet, FileJson, Printer, RefreshCw } from 'lucide-react'
+import { FileDown, FileSpreadsheet, FileJson, Printer, RefreshCw, Send } from 'lucide-react'
 import {
   buildPartnerPrintHtml, pctOfTotal, sanitizeFileName, TAB_DATASETS,
   type PartnerReportJson, type ReportTabKey,
@@ -94,6 +94,30 @@ export function PartnerReportPanel({ base }: { base: string }) {
     } finally { setBusy(null) }
   }
 
+  // d5 — ارسال به کانال تلگرام: فایل Excel چندشیت (یا CSV جدول تب فعلی) به Chat ID تنظیم‌شده
+  // در یکپارچه‌سازی‌ها می‌رود — همان پارامترهای فعال نما (بازه/افق) با POST به ${base}/send
+  const sendChannel = async (fmt: 'XLSX' | 'CSV', dataset?: string) => {
+    setBusy(`send-${fmt}-${dataset ?? 'all'}`)
+    try {
+      const payload: Record<string, unknown> = { format: fmt }
+      if (dataset) payload.dataset = dataset
+      if (from) payload.from = new Date(from).toISOString()
+      if (to) payload.to = new Date(to).toISOString()
+      payload.horizonDays = Number(horizon)
+      const res = await fetch(`${base}/send`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const j = await res.json().catch(() => null)
+      if (!res.ok || !j?.ok) throw new Error(j?.error?.message ?? 'ارسال به کانال ناموفق بود')
+      toast.success(`به کانال تلگرام ارسال شد — ${j.data?.fileName ?? ''}`)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'ارسال به کانال ناموفق بود')
+    } finally { setBusy(null) }
+  }
+
   const downloadJson = () => {
     if (!report) return
     const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json;charset=utf-8' })
@@ -163,6 +187,24 @@ export function PartnerReportPanel({ base }: { base: string }) {
         </Button>
         <Button variant="outline" size="sm" className="h-9" disabled={!report} onClick={printPdf} title="چاپ / ذخیره به‌صورت PDF">
           <Printer className="h-3.5 w-3.5 ml-1" /> PDF
+        </Button>
+        {/* d5 — ارسال به کانال تلگرام */}
+        {csvDataset && (
+          <Button
+            variant="ghost" size="sm" className="h-9" disabled={!report || !!busy}
+            title={`ارسال جدول این تب (CSV — ${csvDataset}) به کانال تلگرام`}
+            onClick={() => csvDataset && sendChannel('CSV', csvDataset)}
+          >
+            <Send className="h-3.5 w-3.5 ml-1" /> CSV به کانال
+          </Button>
+        )}
+        <Button
+          variant="outline" size="sm" className="h-9 border-emerald-200 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-900"
+          disabled={!report || !!busy}
+          title="فایل Excel چندشیت به کانال/چت تنظیم‌شده در پنل یکپارچه‌سازی‌ها → تلگرام ارسال می‌شود"
+          onClick={() => sendChannel('XLSX')}
+        >
+          <Send className={`h-3.5 w-3.5 ml-1 ${busy === 'send-XLSX-all' ? 'animate-pulse' : ''}`} /> ارسال به کانال
         </Button>
       </div>
 
