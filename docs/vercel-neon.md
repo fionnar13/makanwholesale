@@ -69,3 +69,35 @@
 
 - **هاست ایرانی (Docker):** `Dockerfile` آماده است — لیارا (۱۵۰ هزار تومان/ماه) یا پارس‌پک؛ بدون تحریم، فایل‌سیستم کامل، بدون cold start. `docs/render-deploy.md` و `راهنمای-نصب-و-راه-اندازی.md` مرجع‌اند.
 - **بازگشت به Render پولی:** `render.yaml` دست‌نخورده است.
+
+## ۷) عیب‌یابی: Deploy موفق اما دیتابیس خالی (جداول وجود ندارند)
+
+زنجیرهٔ علت (شواهد واقعی 2026-12-08):
+
+1. متغیرهای Store نئون در Vercel با نام‌های `POSTGRES_PRISMA_URL` / `POSTGRES_URL_NON_POOLING` تزریق می‌شوند،
+   اما Prisma (خطوط ۱۶-۱۷ اسکیما) دو نام دیگر می‌خواهد: `DATABASE_URL` و `DIRECT_URL` — بدون Alias،
+   Prisma در زمان build با «Environment variable not found» شکست می‌خورد.
+2. `vercel.json` (buildCommand شامل `prisma db push` و `db seed`) فقط از کامیت `d847a9a` به بعد در ریپو است؛
+   اگر شاخهٔ deploy شده این کامیت را نداشته باشد، هیچ‌وقت `db push` اجرا نشده — پس جداول ساخته نمی‌شوند.
+   استدلال قطعی: اگر این کامیت مستقر بود و `DATABASE_URL` غیب بود، build به‌خاطر همان خطا FAIL می‌شد،
+   در حالی که Deploy با موفقیت READY شده است — پس کامیتِ vercel.json در کدِ مستقر نیست و bundle باید merge شود.
+3. از کامیت `df0135c` به بعد، seed بدون `ADMIN_PASSWORD` روی Vercel عمداً fail-fast می‌شود
+   (پیام راهنما به‌جای کرش مبهم) — پس قبل از Redeploy حتماً `ADMIN_PASSWORD` را ست کنید.
+
+چک‌لیست پنج متغیر لازم (هر سه Target: Production + Preview + Development):
+
+| متغیر | منبع مقدار |
+|---|---|
+| `DATABASE_URL` | Alias از `POSTGRES_PRISMA_URL` (pooled، شامل `-pooler`) |
+| `DIRECT_URL` | Alias از `POSTGRES_URL_NON_POOLING` |
+| `ADMIN_PASSWORD` | رمز واقعی مدیر — بدون آن seed روی Vercel fail-fast می‌شود |
+| `DEMO_USERS_PASSWORD` | رمز کاربران نمایشی (پیش‌فرض seed همین است اگر ست نشود) |
+| `INTEGRATION_SECRET_KEY` | حداقل ۳۲ کاراکتر تصادفی — رمزنگاری یکپارچه‌ها + هدر `x-cron-secret` |
+
+ابزارهای کمکی (هر دو مقدارها را از `download/vercel-env-vars.txt` می‌خوانند و هیچ رمزی چاپ نمی‌کنند):
+
+- `bash scripts/vercel-env-audit.sh` — با توکن فقط-خواندنی: لیست متغیرها + تست خوانش مقدار +
+  مقایسهٔ SHA آخرین deployment با کامیت vercel.json
+- `bash scripts/vercel-set-env.sh` — با توکن دارای نوشتن: upsert پنج متغیر + Redeploy خودکار
+
+ترتیب درست: merge bundle → ست پنج متغیر → Redeploy → در build جداول با `db push` و دادهٔ نمایشی با `seed` ساخته می‌شوند. توجه: توکن‌ها فقط در فایل‌های gitignored نگه داشته می‌شوند و بین sessionها پاک می‌گردند — اگر ممیزی/ست خودکار می‌خواهید باید دوباره در `.env.vercel-cli` بگذارید.
