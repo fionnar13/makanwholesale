@@ -8,6 +8,7 @@ import { apiFetch, LogoImg, hexToRgba, DEFAULT_GRADIENT_COLORS, defaultMobileCon
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Button as MkButton } from '@/components/mk/Button'
 import { toast } from 'sonner'
 
 // لوگوی رسمی گوگل — چهار رنگ، بدون فایل خارجی
@@ -168,23 +169,37 @@ export default function Login({ onSuccess, authError, onRetry, site }: {
   }
 
   // ── رنگ متن هر ستون بر اساس تنظیم مدیر ──
-  // auto: روی پس‌زمینه تصویری/ویدیویی متن روشن، در غیر این صورت رنگ قالب
-  const sideLight = side.textTone === 'light' || (side.textTone === 'auto' && side.bgKind !== 'none')
+  // سطح پیش‌فرض ستون معرفی اکنون سرمه‌ای تیره (glass-dark) است؛ متن روشن است و
+  // مدیر با textTone=dark می‌تواند متن تیره کند (روی رسانهٔ سفارشی روشن)
+  const sideLight = side.textTone !== 'dark'
   const formLight = form.textTone === 'light' || (form.textTone === 'auto' && form.bgKind !== 'none')
 
-  // کارت فرم — رنگ، شفافیت و محو بودن تنظیم‌شده توسط مدیر
-  const cardStyle: React.CSSProperties = {
-    backgroundColor: hexToRgba(form.color, form.transparency),
-    backdropFilter: form.blur > 0 ? `blur(${form.blur}px)` : undefined,
-    WebkitBackdropFilter: form.blur > 0 ? `blur(${form.blur}px)` : undefined,
-  }
+  // کارت فرم — اگر مدیر رنگ/شفافیت/محو/رسانه را تنظیم کرده باشد همان اعمال می‌شود؛
+  // در حالت پیش‌فرض (بدون هیچ سفارشی‌سازی) کارت شیشه‌ای «Makan × Tunely» نمایش داده می‌شود
+  const formCustomized = form.bgKind !== 'none' || form.transparency > 0 || form.blur > 0 || form.color.toLowerCase() !== '#ffffff'
+  const themed = !formCustomized
+  const cardStyle: React.CSSProperties = formCustomized
+    ? {
+        backgroundColor: hexToRgba(form.color, form.transparency),
+        backdropFilter: form.blur > 0 ? `blur(${form.blur}px)` : undefined,
+        WebkitBackdropFilter: form.blur > 0 ? `blur(${form.blur}px)` : undefined,
+      }
+    : {}
+  // کلاس ورودی‌ها در حالت تم جدید — قرارداد شیشه‌ای کیت (روی Input شادکن با cn ادغام می‌شود)
+  const themedInput = themed
+    ? 'h-12 rounded-2xl bg-white/40 backdrop-blur-md border-white/60 text-ink-900 placeholder:text-ink-500 focus-visible:ring-2 focus-visible:ring-brand-500/50'
+    : undefined
 
   return (
-    <div className="h-dvh overflow-hidden flex bg-stone-100">
+    <div className="h-dvh overflow-hidden relative flex">
+      {/* صحنهٔ «Makan × Tunely» — پشت هر دو ستون؛ رسانهٔ سفارشی مدیر روی آن می‌نشیند */}
+      <div aria-hidden className="mk-bg-scene absolute inset-0 -z-10" />
+      <div aria-hidden className="mk-grain absolute inset-0 -z-10" />
+
       {/* ── ستون معرفی (سمت راست) — نوشته‌ها و توضیحات با پس‌زمینه قابل سفارشی‌سازی ── */}
       <section
         className={`hidden lg:block relative w-1/2 overflow-hidden ${
-          side.bgKind === 'none' ? 'bg-sidebar text-sidebar-foreground' : 'bg-stone-900'
+          side.bgKind === 'none' ? 'glass-dark text-white' : 'bg-stone-900'
         }`}
       >
         {(side.bgKind === 'image' || side.bgKind === 'video') && side.bgUrl && (
@@ -229,7 +244,7 @@ export default function Login({ onSuccess, authError, onRetry, site }: {
       </section>
 
       {/* ── ستون فرم ورود (سمت چپ) — کارت فرم با رنگ/شفافیت/محو بودن قابل تنظیم ── */}
-      <section className="relative flex-1 overflow-hidden bg-stone-100">
+      <section className="relative flex-1 overflow-hidden">
         {/* گرادیانت متحرک — فقط موبایل/تبلت (lg:hidden)؛ دسکتاپ مانند قبل قالبِ پیش‌فرض را می‌بیند */}
         {/* prefers-reduced-motion: انیمیشن در CSS خاموش می‌شود و گرادیانت ثابت می‌ماند */}
         {showGradient && (
@@ -243,8 +258,10 @@ export default function Login({ onSuccess, authError, onRetry, site }: {
           <form
             onSubmit={submit}
             style={cardStyle}
-            className={`m-auto w-full max-w-sm rounded-2xl border shadow-sm p-6 grid gap-4 ${
-              formLight ? 'border-white/30 text-white' : 'bg-card text-card-foreground'
+            className={`m-auto w-full max-w-sm p-6 grid gap-4 ${
+              themed
+                ? 'glass rounded-[36px] text-ink-900'
+                : `rounded-2xl border shadow-sm ${formLight ? 'border-white/30 text-white' : 'bg-card text-card-foreground'}`
             }`}
           >
             <div className="text-center">
@@ -258,7 +275,7 @@ export default function Login({ onSuccess, authError, onRetry, site }: {
               </div>
               {form.title && <h2 className="text-lg font-bold">{form.title}</h2>}
               {form.subtitle && (
-                <p className={`text-xs mt-1 ${formLight ? 'text-white/70' : 'text-muted-foreground'}`}>{form.subtitle}</p>
+                <p className={`text-xs mt-1 ${formLight ? 'text-white/70' : themed ? 'text-ink-500' : 'text-muted-foreground'}`}>{form.subtitle}</p>
               )}
             </div>
             <div className="grid gap-1.5">
@@ -266,7 +283,7 @@ export default function Login({ onSuccess, authError, onRetry, site }: {
               <Input
                 id="phone" dir="ltr" inputMode="numeric" placeholder="09xxxxxxxxx"
                 value={phone} onChange={e => setPhone(e.target.value)} required
-                autoComplete="username"
+                autoComplete="username" className={themedInput}
               />
             </div>
             <div className="grid gap-1.5">
@@ -274,7 +291,7 @@ export default function Login({ onSuccess, authError, onRetry, site }: {
               <Input
                 id="password" type="password" dir="ltr" placeholder="••••••••"
                 value={password} onChange={e => setPassword(e.target.value)} required
-                autoComplete="current-password"
+                autoComplete="current-password" className={themedInput}
               />
             </div>
             {authError && (
@@ -290,19 +307,20 @@ export default function Login({ onSuccess, authError, onRetry, site }: {
                 )}
               </div>
             )}
-            <Button type="submit" disabled={busy} className="mt-1">
+            {/* دکمهٔ اصلی — پیل فیروزه‌ای کیت «Makan × Tunely» */}
+            <MkButton type="submit" disabled={busy} className="mt-1 w-full">
               {busy ? 'در حال ورود…' : 'ورود'}
-            </Button>
+            </MkButton>
 
             {/* ورود با گوگل — فقط وقتی مدیر فعال و پیکربندی کرده باشد */}
             {googleAvailable && (
               <>
-                <div className={`flex items-center gap-3 text-[11px] ${formLight ? 'text-white/60' : 'text-muted-foreground'}`}>
-                  <span className={`h-px flex-1 ${formLight ? 'bg-white/30' : 'bg-stone-200'}`} aria-hidden />
+                <div className={`flex items-center gap-3 text-[11px] ${formLight ? 'text-white/60' : themed ? 'text-ink-500' : 'text-muted-foreground'}`}>
+                  <span className={`h-px flex-1 ${formLight ? 'bg-white/30' : themed ? 'bg-white/60' : 'bg-stone-200'}`} aria-hidden />
                   یا
-                  <span className={`h-px flex-1 ${formLight ? 'bg-white/30' : 'bg-stone-200'}`} aria-hidden />
+                  <span className={`h-px flex-1 ${formLight ? 'bg-white/30' : themed ? 'bg-white/60' : 'bg-stone-200'}`} aria-hidden />
                 </div>
-                <Button type="button" variant="outline" onClick={startGoogle} className="gap-2 bg-white text-stone-700 hover:bg-white">
+                <Button type="button" variant="outline" onClick={startGoogle} className="gap-2 bg-white/60 text-ink-700 hover:bg-white/80">
                   <GoogleG /> ورود با گوگل
                 </Button>
                 <p className={`text-[10px] text-center -mt-1 ${formLight ? 'text-white/60' : 'text-muted-foreground'}`}>
@@ -318,10 +336,10 @@ export default function Login({ onSuccess, authError, onRetry, site }: {
             )}
 
             {form.showDemo && (
-              <div className={`rounded-lg border p-3 text-[11px] grid gap-1.5 ${
-                formLight ? 'border-white/25 bg-white/10 text-white/80' : 'bg-stone-50 text-muted-foreground'
+              <div className={`rounded-2xl border p-3 text-[11px] grid gap-1.5 ${
+                formLight ? 'border-white/25 bg-white/10 text-white/80' : themed ? 'border-white/60 bg-white/45 text-ink-700' : 'bg-stone-50 text-muted-foreground'
               }`}>
-                <span className={`font-medium ${formLight ? 'text-white' : 'text-stone-600'}`}>حساب‌های نمایشی این محیط:</span>
+                <span className={`font-medium ${formLight ? 'text-white' : themed ? 'text-ink-900' : 'text-stone-600'}`}>حساب‌های نمایشی این محیط:</span>
                 <button type="button" className="text-right hover:underline" onClick={() => fill('09120000000', 'Admin#1404')}>
                   مدیر کل: <span dir="ltr">09120000000</span> — <span dir="ltr">Admin#1404</span>
                 </button>
