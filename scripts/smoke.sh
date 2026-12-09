@@ -249,7 +249,8 @@ check "commissions summary" '"ok":true' "$R"
 R=$(curl -s -b $JAR_ADMIN "$BASE/api/commission-rules")
 check "commission rules list" '"ok":true' "$R"
 R=$(curl -s -b $JAR_ADMIN -X POST $BASE/api/expenses/categories -H 'Content-Type: application/json' -d '{"name":"اجاره"}')
-check "expense category create" '"ok":true' "$R"
+# idempotent — در اجرای مجدد smoke، دستهٔ «اجاره» وجود دارد (DUPLICATE_NAME هم موفق است)
+if [[ "$R" == *'"ok":true'* || "$R" == *'DUPLICATE_NAME'* ]]; then PASS=$((PASS+1)); echo "   PASS: expense category create"; else FAIL=$((FAIL+1)); echo "   FAIL: expense category create — دریافتی: $R"; fi
 R=$(curl -s -b $JAR_ADMIN -X POST $BASE/api/expenses -H 'Content-Type: application/json' -d '{"category":"EXPENSE","amountRls":1000000,"description":"اجاره دمو smoke"}')
 check "expense create" '"ok":true' "$R"
 R=$(curl -s -b $JAR_ADMIN "$BASE/api/expenses/report")

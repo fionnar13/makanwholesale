@@ -175,7 +175,7 @@ GET/POST `/api/commission-rules`، GET/PUT/DELETE `/api/commission-rules/[id]` �
 
 - **واحد** (`tests/unit/commission-math.test.mts` + `tests/unit/cost-analysis-math.test.mts`): resolveRule (partner vs default، پنجرهٔ اعتبار، غیرفعال، تقدم)، calcCommissionAmount (نرخ، گرد کردن، min/max، ورودی نامعتبر)، aggregateItemsByPartner، pickRecipient/Role؛ آمار بهای تمام‌شده (میانگین موزون/last/min/max/حاشیه/پیشنهاد).
 - **یکپارچه** (`tests/integration/commission-flow.test.mts` — سطح کتابخانه): سفارش دو شریک + کالای بی‌شریک → markPaid → سه ردیف با مبالغ درست؛ idempotency در complete؛ cancel از PAID → CANCELLED؛ recalc با قانون جدید (PAID دست‌نخورده)؛ گزارش aggregate؛ شبیه‌سازی مسیر راننده. CRUD مسیرها در smoke پوشش داده می‌شود.
-- **دود**: افزودن چک به `scripts/smoke.sh` (پس از c5 تکمیل می‌شود).
+- **دود**: بخش ۲۱ smoke — ۱۱ چک (قانون ۵٪، فهرست/خلاصه/قوانین، دسته+هزینه+گزارش، تحلیل قیمت، گزارش چندشریکی، گارد 403 ویزیتور، me خالی شریک) — آخرین اجرا روی دیتابیس تازه: ۷۷/۷۷ PASS (exit 0).
 
 ## ۱۰) سناریوی مثال پرامپت — ردیابی در سیستم
 
