@@ -693,9 +693,17 @@ function TelegramTab({ ov, reload }: { ov: Overview; reload: () => void }) {
   const sendTest = async () => {
     setBusy('test')
     try {
-      const res = await apiFetch<{ ok: boolean; error?: string }>('/api/integrations/telegram', { method: 'POST', body: JSON.stringify({ action: 'test' }) })
-      if (res.ok) toast.success('پیام آزمایشی ارسال شد — تلگرام را بررسی کنید')
-      else toast.error(res.error ?? 'ارسال ناموفق بود')
+      type Diag = { tokenValid: boolean; botUsername: string | null; chatAccessible: boolean; chatId: string; chatTitle: string | null; chatType: string | null; guidance: string | null }
+      const res = await apiFetch<{ ok: boolean; error?: string; diagnostics?: Diag }>('/api/integrations/telegram', { method: 'POST', body: JSON.stringify({ action: 'test' }) })
+      const d = res.diagnostics
+      if (res.ok) {
+        const parts = [d?.botUsername ? `بات: @${d.botUsername}` : null, d?.chatTitle ? `مقصد: ${d.chatTitle}` : null].filter(Boolean)
+        toast.success(`پیام آزمایشی ارسال شد${parts.length ? ' — ' + parts.join(' | ') : ''}`)
+      } else {
+        // d5-اصلاحیه — خطا اکنون فارسیِ قابل‌اقدام است (۴۰۱ توکن باطل / ۴۰۳ عضویت ادمین / chat not found)
+        toast.error(res.error ?? 'اتصال تلگرام برقرار نشد', { duration: 8000 })
+        if (d && !d.tokenValid && d.chatId) toast.info(`Chat ID ذخیره‌شده: ${d.chatId} — پس از چرخش توکن، شناسهٔ کانال (-100…) را بررسی کنید`, { duration: 8000 })
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'خطا')
     } finally { setBusy(null) }
@@ -710,9 +718,9 @@ function TelegramTab({ ov, reload }: { ov: Overview; reload: () => void }) {
         </div>
 
         <Guide title="راهنمای دریافت توکن و Chat ID">
-          <p>• توکن بات: در تلگرام به <a href="https://t.me/BotFather" target="_blank" rel="noreferrer" className="text-sky-700 underline" dir="ltr">@BotFather</a> پیام دهید → دستور /newbot → نام و یوزرنیم بات → توکن را کپی کنید.</p>
-          <p>• Chat ID شخصی: به <a href="https://t.me/userinfobot" target="_blank" rel="noreferrer" className="text-sky-700 underline" dir="ltr">@userinfobot</a> پیام دهید — شناسه عددی را کپی کنید.</p>
-          <p>• Chat ID گروه/کانال: بات را به گروه اضافه کنید و عدد منفی از همان بات بگیرید. برای کانال، بات باید ادمین کانال باشد.</p>
+          <p>• توکن بات: در تلگرام به <a href="https://t.me/BotFather" target="_blank" rel="noreferrer" className="text-sky-700 underline" dir="ltr">@BotFather</a> پیام دهید → /mybots → انتخاب بات → API Token → توکن را کپی کنید. اگر توکن قبلاً جایی افشا شده، همان‌جا Revoke کنید تا توکن جدید صادر شود (خطای ۴۰۱ یعنی توکن باطل است).</p>
+          <p>• Chat ID کانال: بات را ادمین کانال کنید → شناسهٔ کانال با پیشوند <span dir="ltr">-100…</span> است؛ راه مطمئن: <span dir="ltr" className="text-[11px]">node scripts/telegram-verify.mjs --token TOKEN --chat @username</span> — شناسهٔ عددی در خروجی می‌آید.</p>
+          <p>• Chat ID شخصی: به <a href="https://t.me/userinfobot" target="_blank" rel="noreferrer" className="text-sky-700 underline" dir="ltr">@userinfobot</a> پیام دهید — شناسهٔ عددی را کپی کنید (برای کانال تجاری مناسب نیست).</p>
         </Guide>
 
         <Field label="توکن بات" hint={t.botToken ? `ذخیره‌شده: ${t.botToken}` : 'توکن را از @BotFather دریافت کنید'}>

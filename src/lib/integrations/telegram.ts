@@ -37,15 +37,84 @@ export function renderTemplate(template: string, data: Record<string, string | n
 
 export type TelegramSendResult = { ok: true; messageId: number } | { ok: false; error: string }
 
-async function botCall(token: string, method: string, body: FormData | string): Promise<{ ok: boolean; result?: unknown; description?: string }> {
+export type BotApiResponse = { ok: boolean; result?: unknown; description?: string; error_code?: number }
+
+async function botCall(token: string, method: string, body: FormData | string): Promise<BotApiResponse> {
   const res = await proxyFetch('TELEGRAM', `https://api.telegram.org/bot${encodeURIComponent(token)}/${method}`, {
     method: 'POST',
     ...(typeof body === 'string'
       ? { headers: { 'content-type': 'application/json' }, body }
       : { body }),
   })
-  const json = (await res.json().catch(() => ({ ok: false, description: 'پاسخ نامعتبر از سرور تلگرام' }))) as { ok: boolean; result?: unknown; description?: string }
+  const json = (await res.json().catch(() => ({ ok: false, description: 'پاسخ نامعتبر از سرور تلگرام' }))) as BotApiResponse
   return json
+}
+
+/**
+ * ترجمهٔ خطاهای Bot API به پیام فارسی قابل‌اقدام — d5-اصلاحیه (توکن ۴۰۱ و Chat ID اشتباه).
+ * هر پیام «کار بعدی» را صریح می‌گوید تا مدیر بدون پشتیبانی فنی بتواند رفع کند.
+ */
+export function friendlyTelegramError(errorCode: number | null | undefined, description?: string | null): string {
+  const desc = description ?? ''
+  if (errorCode === 401 || /unauthorized|invalid.*token|token.*not.*found/i.test(desc)) {
+    return 'توکن بات نامعتبر یا باطل شده است (خطای ۴۰۱) — در @BotFather با /mybots بات را انتخاب کنید، API Token را Revoke و توکن جدید را در همین صفحه ذخیره کنید'
+  }
+  if (errorCode === 403 || /bot.*(blocked|kicked|not a member|not enough rights)/i.test(desc)) {
+    return 'بات به مقصد دسترسی ندارد (خطای ۴۰۳) — بات را در کانال/گروه به‌عنوان ادمین با دسترسی ارسال پیام اضافه کنید'
+  }
+  if (/chat not found/i.test(desc)) {
+    return 'Chat ID یافت نشد — شناسهٔ کانال به شکل -100… است؛ پس از ادمین‌کردن بات در کانال، شناسهٔ دقیق را با اسکریپت scripts/telegram-verify.mjs بگیرید و همین مقدار را ذخیره کنید'
+  }
+  if (errorCode === 429 || /too many requests/i.test(desc)) {
+    return 'محدودیت نرخ تلگرام (۴۲۹) — چند ثانیه بعد دوباره تلاش کنید'
+  }
+  return desc || 'ارسال ناموفق بود'
+}
+
+/** نتیجهٔ تشخیص اتصال — هر فیلد یک گام گیت برای «ارسال به کانال» است */
+export type TelegramDiagnosis = {
+  tokenValid: boolean
+  botUsername: string | null
+  chatAccessible: boolean
+  chatId: string
+  chatTitle: string | null
+  chatType: string | null
+  guidance: string | null // فقط وقتی مشکلی هست — پیام فارسی قابل‌اقدام
+}
+
+/**
+ * تشخیص گام‌به‌گام اتصال (بدون ارسال پیام): getMe → اعتبار توکن، getChat → دسترسی به مقصد.
+ * برای دکمهٔ «آزمایش اتصال» و اسکریپت راستی‌آزمایی پس از چرخش توکن — d5-اصلاحیه.
+ */
+export async function telegramDiagnose(): Promise<TelegramDiagnosis> {
+  const cfg = await getConfig('telegram')
+  const base: TelegramDiagnosis = {
+    tokenValid: false, botUsername: null, chatAccessible: false,
+    chatId: cfg.chatId ?? '', chatTitle: null, chatType: null, guidance: null,
+  }
+  if (!cfg.botToken) {
+    return { ...base, guidance: 'توکن بات ذخیره نشده است — از @BotFather توکن بگیرید و در همین صفحه ذخیره کنید' }
+  }
+  if (!cfg.chatId.trim()) {
+    return { ...base, guidance: 'Chat ID مقصد ذخیره نشده است — شناسهٔ کانال به شکل -100… را ذخیره کنید' }
+  }
+  const me = await botCall(cfg.botToken, 'getMe', JSON.stringify({}))
+  if (!me.ok) {
+    return { ...base, guidance: friendlyTelegramError(me.error_code, me.description) }
+  }
+  const bot = me.result as { username?: string } | undefined
+  const chat = await botCall(cfg.botToken, 'getChat', JSON.stringify({ chat_id: cfg.chatId }))
+  if (!chat.ok) {
+    return {
+      ...base, tokenValid: true, botUsername: bot?.username ?? null,
+      guidance: friendlyTelegramError(chat.error_code, chat.description),
+    }
+  }
+  const c = chat.result as { title?: string; username?: string; type?: string } | undefined
+  return {
+    tokenValid: true, botUsername: bot?.username ?? null, chatAccessible: true,
+    chatId: cfg.chatId, chatTitle: c?.title ?? c?.username ?? null, chatType: c?.type ?? null, guidance: null,
+  }
 }
 
 /** ارسال پیام متنی */
@@ -55,8 +124,8 @@ export async function telegramSendMessage(text: string): Promise<TelegramSendRes
   if (!cfg.chatId.trim()) return { ok: false, error: 'Chat ID مقصد تنظیم نشده است' }
   const json = await botCall(cfg.botToken, 'sendMessage', JSON.stringify({ chat_id: cfg.chatId, text, parse_mode: 'HTML' }))
   if (!json.ok) {
-    await integrationLog('telegram', 'SEND_FAILED', { level: 'ERROR', message: json.description })
-    return { ok: false, error: json.description ?? 'ارسال ناموفق بود' }
+    await integrationLog('telegram', 'SEND_FAILED', { level: 'ERROR', message: json.description, data: { errorCode: json.error_code ?? null } })
+    return { ok: false, error: friendlyTelegramError(json.error_code, json.description) }
   }
   const result = json.result as { message_id?: number } | undefined
   return { ok: true, messageId: result?.message_id ?? 0 }
@@ -77,8 +146,8 @@ export async function telegramSendDocument(
   if (caption) form.append('caption', caption)
   const json = await botCall(cfg.botToken, 'sendDocument', form)
   if (!json.ok) {
-    await integrationLog('telegram', 'DOCUMENT_FAILED', { level: 'ERROR', message: json.description, data: { file: file.name } })
-    return { ok: false, error: json.description ?? 'ارسال فایل ناموفق بود' }
+    await integrationLog('telegram', 'DOCUMENT_FAILED', { level: 'ERROR', message: json.description, data: { file: file.name, errorCode: json.error_code ?? null } })
+    return { ok: false, error: friendlyTelegramError(json.error_code, json.description) }
   }
   const result = json.result as { message_id?: number } | undefined
   return { ok: true, messageId: result?.message_id ?? 0 }
