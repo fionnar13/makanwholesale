@@ -13,11 +13,14 @@ import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Tags, BadgeCheck, Warehouse, Users, Images, Settings2, Handshake } from 'lucide-react'
+import { Tags, BadgeCheck, Warehouse, Users, Images, Settings2, Handshake, BadgeDollarSign, Calculator, ReceiptText } from 'lucide-react'
 import { Plus, RefreshCw, Lock, Pencil, Trash2, ArrowUpRight, ImagePlus, Globe, Loader2, LayoutPanelTop, ChevronUp, ChevronDown, KeyRound, LogIn, Smartphone } from 'lucide-react'
 import { Slider } from '@/components/ui/slider'
 import { toast } from 'sonner'
 import { PartnersTab } from './PartnerReportView'
+import CommissionsView from './CommissionsView'
+import CommissionRulesView from './CommissionRulesView'
+import ExpensesView from './ExpensesView'
 
 type TableStat = { key: string; label: string; count: number; hint: string; view: string | null }
 type OverviewData = { tables: TableStat[] }
@@ -35,7 +38,14 @@ export default function AdminDataView({ user, go }: { user: SessionUserLike; go:
   // (مدیر فروش partners.manage دارد اما users.manage ندارد — d4: پنل برای او فقط تب شرکا را نشان می‌دهد)
   const canUsers = user.permissions.includes('users.manage')
   const canPartners = user.permissions.includes('partners.manage')
-  const [tab, setTab] = useState(() => (canPartners && !canUsers ? 'partners' : 'overview'))
+  // فاز پورسانت — تب‌های پورسانت/قوانین/هزینه‌ها با مجوز خودشان گیت می‌خورند (درdepend از users.manage)
+  const canCommissions = user.permissions.includes('commissions.view.all')
+  const canRules = user.permissions.includes('commissions.manage')
+  const canExpenses = user.permissions.includes('finance.expenses.view')
+  const defaultTab = canUsers
+    ? 'overview'
+    : canPartners ? 'partners' : canCommissions ? 'commissions' : canExpenses ? 'expenses' : canRules ? 'rules' : 'overview'
+  const [tab, setTab] = useState(defaultTab)
   // نمای کلی فقط برای دارندهٔ users.manage خوانده می‌شود (SALES_MANAGER → 403 بی‌معنا)
   const { data, loading, error, reload } = useApiData<OverviewData>(canUsers ? '/api/admin/overview' : null)
 
@@ -66,6 +76,15 @@ export default function AdminDataView({ user, go }: { user: SessionUserLike; go:
           {canPartners && (
             <TabsTrigger value="partners" className="gap-1.5"><Handshake className="h-3.5 w-3.5" /> شرکای تجاری</TabsTrigger>
           )}
+          {canCommissions && (
+            <TabsTrigger value="commissions" className="gap-1.5"><BadgeDollarSign className="h-3.5 w-3.5" /> پورسانت‌ها</TabsTrigger>
+          )}
+          {canRules && (
+            <TabsTrigger value="rules" className="gap-1.5"><Calculator className="h-3.5 w-3.5" /> قوانین پورسانت</TabsTrigger>
+          )}
+          {canExpenses && (
+            <TabsTrigger value="expenses" className="gap-1.5"><ReceiptText className="h-3.5 w-3.5" /> هزینه‌ها</TabsTrigger>
+          )}
         </TabsList>
 
         {canUsers && (<>
@@ -89,6 +108,16 @@ export default function AdminDataView({ user, go }: { user: SessionUserLike; go:
         </>)}
         {canPartners && (
           <TabsContent value="partners" className="mt-4"><PartnersTab user={user} /></TabsContent>
+        )}
+
+        {canCommissions && (
+          <TabsContent value="commissions" className="mt-4"><CommissionsView user={user} /></TabsContent>
+        )}
+        {canRules && (
+          <TabsContent value="rules" className="mt-4"><CommissionRulesView /></TabsContent>
+        )}
+        {canExpenses && (
+          <TabsContent value="expenses" className="mt-4"><ExpensesView user={user} /></TabsContent>
         )}
       </Tabs>
     </div>

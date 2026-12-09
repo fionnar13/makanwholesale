@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { apiFetch, useApiData, Money, JDate, PageHeader, StatusBadge, Field, formatFaNumber } from './kit'
 import OrderCreateDialog from './OrderCreateDialog'
+import VisitorCommissionsView from './VisitorCommissionsView'
 import type { CustomerListItem, OrderListItem, SessionUserLike, ViewKeyLike } from './types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -36,17 +37,23 @@ export default function VisitorApp({ user, go }: { user: SessionUserLike; go: (v
       />
 
       <Tabs defaultValue="customers">
-        <TabsList className="w-full grid grid-cols-4">
+        <TabsList className={`w-full grid ${user.permissions.includes('commissions.view.own') ? 'grid-cols-5' : 'grid-cols-4'}`}>
           <TabsTrigger value="customers" className="text-xs">مشتریان</TabsTrigger>
           <TabsTrigger value="orders" className="text-xs">سفارش‌ها</TabsTrigger>
           <TabsTrigger value="visits" className="text-xs">بازدید</TabsTrigger>
           <TabsTrigger value="kpi" className="text-xs">کارنامه</TabsTrigger>
+          {user.permissions.includes('commissions.view.own') && (
+            <TabsTrigger value="commissions" className="text-xs">پورسانت من</TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="customers" className="mt-4"><CustomersTab /></TabsContent>
         <TabsContent value="orders" className="mt-4"><MyOrdersTab /></TabsContent>
         <TabsContent value="visits" className="mt-4"><VisitsTab /></TabsContent>
         <TabsContent value="kpi" className="mt-4"><KpiTab /></TabsContent>
+        {user.permissions.includes('commissions.view.own') && (
+          <TabsContent value="commissions" className="mt-4"><VisitorCommissionsView /></TabsContent>
+        )}
       </Tabs>
     </div>
   )

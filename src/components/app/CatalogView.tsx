@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { apiFetch, useApiData, DataTable, Money, JDate, PageHeader, Field, formatFaNumber } from './kit'
 import { ProductTile } from './StoreShared'
 import ImageLightbox, { type LightboxImage } from './ImageLightbox'
+import CostAnalysisDialog from './CostAnalysisDialog'
 import type { ProductListItem, SessionUserLike } from './types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Plus, RefreshCw, Store, Tag, Package } from 'lucide-react'
+import { Plus, RefreshCw, Store, Tag, Package, Calculator } from 'lucide-react'
 import { toast } from 'sonner'
 import { SCOPE_LABELS } from '@/lib/format'
 import type { ViewKeyLike } from './types'
@@ -37,6 +38,7 @@ export default function CatalogView({ user, go }: { user: SessionUserLike; go?: 
   const [q, setQ] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
   const [pricesId, setPricesId] = useState<string | null>(null)
+  const [costId, setCostId] = useState<string | null>(null)
   // لایت‌باکس بندانگشتی لیست — کلیک روی تصویر سطر، همان تصویر را تمام‌صفحه نشان می‌دهد
   const [lightbox, setLightbox] = useState<LightboxImage[] | null>(null)
   const { data, loading, error, reload } = useApiData<ProductListItem[]>(`/api/products${q ? `?q=${encodeURIComponent(q)}` : ''}`)
@@ -112,7 +114,12 @@ export default function CatalogView({ user, go }: { user: SessionUserLike; go?: 
             { key: 'stock', header: 'قابل فروش', cell: (p: ProductListItem) => <span className={`text-sm font-bold ${p.availableBase < p.reorderPointBase ? 'text-rose-600' : 'text-stone-700'}`}>{formatFaNumber(p.availableBase)}</span> },
             { key: 'demo', header: '', cell: (p: ProductListItem) => p.isDemo ? <Badge variant="outline" className="text-[9px] text-amber-700 border-amber-300">DEMO_SEED</Badge> : null },
             { key: 'active', header: 'فعال', cell: (p: ProductListItem) => <span className="text-xs">{p.isActive ? 'بله' : 'خیر'}</span> },
-            { key: 'actions', header: '', cell: (p: ProductListItem) => user.permissions?.includes('products.manage') ? <Button variant="ghost" size="sm" onClick={() => setPricesId(p.id)}><Tag className="h-3.5 w-3.5 ml-1" /> قیمت‌ها</Button> : null },
+            { key: 'actions', header: '', cell: (p: ProductListItem) => user.permissions?.includes('products.manage') ? (
+            <div className="flex gap-1">
+              <Button variant="ghost" size="sm" onClick={() => setCostId(p.id)}><Calculator className="h-3.5 w-3.5 ml-1" /> تحلیل</Button>
+              <Button variant="ghost" size="sm" onClick={() => setPricesId(p.id)}><Tag className="h-3.5 w-3.5 ml-1" /> قیمت‌ها</Button>
+            </div>
+          ) : null },
           ]}
           rows={rows}
           loading={loading}
@@ -123,6 +130,7 @@ export default function CatalogView({ user, go }: { user: SessionUserLike; go?: 
 
       <CreateProductDialog open={createOpen} onOpenChange={setCreateOpen} onCreated={reload} meta={meta} />
       <PriceRulesDialog id={pricesId} onClose={() => setPricesId(null)} onChanged={reload} />
+      <CostAnalysisDialog productId={costId} onClose={() => setCostId(null)} />
       <ImageLightbox images={lightbox ?? []} index={lightbox ? 0 : null} onClose={() => setLightbox(null)} />
     </div>
   )

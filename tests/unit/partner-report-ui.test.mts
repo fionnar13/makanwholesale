@@ -166,7 +166,8 @@ test('سورس App.tsx: آیتم nav شریک با roles:[PARTNER] + ViewKey par
 
 test('سورس App.tsx: گیت nav پنل مدیریت داده‌ها برای SALES_MANAGER باز شده (partners.manage)', () => {
   const app = src('src/components/app/App.tsx')
-  assert.match(app, /\{ key: 'admin-data', label: 'پنل مدیریت داده‌ها', icon: Database, roles: \['ADMIN', 'SALES_MANAGER'\]/, 'nav admin-data — مدیر فروش هم')
+  // فاز پورسانت — FINANCE_MANAGER/ACCOUNTANT هم اضافه شدند (تب هزینه‌ها با مجوز خودشان گیت می‌خورد؛ docs/COMMISSION_DESIGN.md بخش ۵)
+  assert.match(app, /\{ key: 'admin-data', label: 'پنل مدیریت داده‌ها', icon: Database, roles: \['ADMIN', 'SALES_MANAGER', 'FINANCE_MANAGER', 'ACCOUNTANT'\]/, 'nav admin-data — مدیر فروش/مالی/حسابدار هم')
   assert.ok(!app.match(/\{ key: 'admin-data'[^}]*users\.manage/), 'گیت قدیمی users.manage برداشته شده')
 })
 

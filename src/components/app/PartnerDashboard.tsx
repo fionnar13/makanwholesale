@@ -5,6 +5,7 @@
 // scoping سمت سرور تضمین می‌کند فقط کالاهای خود شریک برگردد (lib/partner-scope.ts)
 import { PageHeader } from './kit'
 import { PartnerReportPanel } from './PartnerReportPanel'
+import PartnerCommissionsSection from './PartnerCommissionsSection'
 
 export default function PartnerDashboard() {
   return (
@@ -14,6 +15,7 @@ export default function PartnerDashboard() {
         desc="موجودی، فروش و عودت کالاهای شما + سود-زیان تخمینی و هشدار انقضا — همیشه فقط کالاهای متصل به پروفایل شما"
       />
       <PartnerReportPanel base="/api/partners/me/reports" />
+      <PartnerCommissionsSection />
     </div>
   )
 }

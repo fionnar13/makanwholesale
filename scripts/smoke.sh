@@ -239,6 +239,30 @@ curl -s -b $JAR_ADMIN -X PUT $BASE/api/login-settings -H 'Content-Type: applicat
 echo
 echo "════ نتیجه: $PASS موفق، $FAIL ناموفق ════"
 
+say "21) پورسانت‌ها و هزینه‌ها (فاز پورسانت) — قوانین، فهرست، دسته‌های هزینه، گارد ویزیتور"
+R=$(curl -s -b $JAR_ADMIN -X POST $BASE/api/commission-rules -H 'Content-Type: application/json' -d '{"partnerId":null,"role":"VISITOR","rateBp":500}')
+check "create commission rule 5%" '"ok":true' "$R"
+R=$(curl -s -b $JAR_ADMIN "$BASE/api/commissions?status=PENDING")
+check "commissions list (admin)" '"ok":true' "$R"
+R=$(curl -s -b $JAR_ADMIN "$BASE/api/commissions/summary")
+check "commissions summary" '"ok":true' "$R"
+R=$(curl -s -b $JAR_ADMIN "$BASE/api/commission-rules")
+check "commission rules list" '"ok":true' "$R"
+R=$(curl -s -b $JAR_ADMIN -X POST $BASE/api/expenses/categories -H 'Content-Type: application/json' -d '{"name":"اجاره"}')
+check "expense category create" '"ok":true' "$R"
+R=$(curl -s -b $JAR_ADMIN -X POST $BASE/api/expenses -H 'Content-Type: application/json' -d '{"category":"EXPENSE","amountRls":1000000,"description":"اجاره دمو smoke"}')
+check "expense create" '"ok":true' "$R"
+R=$(curl -s -b $JAR_ADMIN "$BASE/api/expenses/report")
+check "expense report" '"ok":true' "$R"
+R=$(curl -s -b $JAR_ADMIN "$BASE/api/pricing/cost-analysis?productId=$(curl -s -b $JAR_ADMIN "$BASE/api/products?q=TOM-CC-800" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)")
+check "cost analysis" '"ok":true' "$R"
+R=$(curl -s -b $JAR_ADMIN "$BASE/api/reports/multi-partner")
+check "multi-partner report" '"ok":true' "$R"
+R=$(curl -s -b $JAR_VISITOR "$BASE/api/commissions")
+check "visitor forbidden on commissions list" 'FORBIDDEN' "$R"
+R=$(curl -s -b $JAR_VISITOR "$BASE/api/commissions/me")
+check "visitor own commissions (empty ok)" '"ok":true' "$R"
+
 # تضمین exit code — بدون این، CI حتی با تست ناموفق سبز می‌ماند
 if [ "$FAIL" -ne 0 ]; then
   echo ""

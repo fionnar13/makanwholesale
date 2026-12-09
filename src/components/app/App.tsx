@@ -113,7 +113,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
       { key: 'messages', label: 'پیام‌ها', icon: MessageSquare, perm: 'messages.use', tone: 'sky' },
       // پنل مدیریت داده‌ها — تب شرکای تجاری SALES_MANAGER را هم پوشش می‌دهد (partners.manage)؛
       // داخل خود پنل، تب‌های دیگر با users.manage و تب شرکا با partners.manage گیت می‌خورند
-      { key: 'admin-data', label: 'پنل مدیریت داده‌ها', icon: Database, roles: ['ADMIN', 'SALES_MANAGER'], tone: 'amber' },
+      { key: 'admin-data', label: 'پنل مدیریت داده‌ها', icon: Database, roles: ['ADMIN', 'SALES_MANAGER', 'FINANCE_MANAGER', 'ACCOUNTANT'], tone: 'amber' },
       { key: 'integrations', label: 'تنظیمات یکپارچه‌سازی', icon: Plug, perm: 'users.manage', tone: 'emerald' },
       { key: 'users', label: 'کاربران و نقش‌ها', icon: UserCog, perm: 'users.manage', tone: 'violet' },
       { key: 'audit', label: 'سوابق سیستم', icon: FileClock, perm: 'audit.view', tone: 'stone' },
