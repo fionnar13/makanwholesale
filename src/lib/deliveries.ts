@@ -17,6 +17,7 @@ import { nextNumber } from '@/lib/numbering'
 import { audit } from '@/lib/audit'
 import { notifyPermissionCodes, notifyUser } from '@/lib/notify'
 import { applyDeliveryEffects, notifyLowStockAfterDelivery } from '@/lib/delivery-effects'
+import { accrueCommissionsForOrder } from '@/lib/commissions'
 import {
   ACTIVE_ASSIGNMENT_STATUSES, DRIVER_PAYMENT_METHODS, RETURN_REASONS, isOnSpotPayment,
 } from '@/lib/delivery-shared'
@@ -270,6 +271,9 @@ export async function completeDelivery(
           note: onSpot ? 'تکمیل توسط راننده — پرداخت در محل' : 'تکمیل توسط راننده — پرداخت پیشین',
         },
       })
+      // پورسانت چندشریکی — سفارش نقدی/پیش‌پرداخت مسیر راننده مستقیماً COMPLETED می‌شود؛
+      // این هوک هم‌ارز اکشن complete در transitionOrder است (فاز پورسانت)
+      await accrueCommissionsForOrder(tx, order.id)
     }
 
     return { assignment: updated, effects, finalOrderStatus }

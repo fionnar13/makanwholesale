@@ -42,6 +42,8 @@ model User {
   deliveryAssignmentsMade DeliveryAssignment[] @relation("DeliveryAssigner")
   partner          Partner?  // فاز ۳ — هر کاربر حداکثر یک پروفایل شریک تجاری (رابطهٔ یک‌به‌یک)
   stockTransfersCreated StockTransfer[] @relation("StockTransferCreator") // فاز ۳ بخش C — انتقال‌هایی که این کاربر ثبت کرده
+  visitorCommissions Commission[] @relation("VisitorCommissions") // پورسانت‌های متعلق به این فروشنده
+  paidCommissions    Commission[] @relation("PaidCommissions") // پرداخت‌های پورسانتی که این کاربر ثبت کرده
 }
 
 model Role {
@@ -95,6 +97,10 @@ model Partner {
   updatedAt    DateTime @updatedAt
 
   products     Product[]
+
+  // پورسانت چندشریکی — قوانین سهم شریک و پورسانت‌های متعلق به او (فاز پورسانت)
+  commissionRules CommissionRule[] @relation("CommissionRules")
+  commissions     Commission[]
 }
 
 model Session {
@@ -453,6 +459,7 @@ model Order {
   invoice    Invoice?
   returns    ReturnRequest[]
   deliveries DeliveryAssignment[]
+  commissions Commission[] // پورسانت‌های محاسبه‌شدهٔ این سفارش (فاز پورسانت)
 
   @@index([status, createdAt])
   @@index([customerId])
@@ -617,7 +624,10 @@ model Expense {
   amountRls   Int
   description String?
   userId      String
+  categoryId  String? // دسته‌بندی جدید هزینه‌ها — nullable؛ رکوردهای قدیمی بدون دسته می‌مانند
   createdAt   DateTime @default(now())
+
+  categoryRef ExpenseCategory? @relation(fields: [categoryId], references: [id])
 }
 
 // ───────────────────────────── Returns ───────────────────────────────────────
@@ -840,4 +850,66 @@ model IntegrationLog {
   createdAt   DateTime @default(now())
 
   @@index([integration, createdAt])
+}
+
+// ═══════════════ پورسانت چندشریکی — فاز پورسانت (additive) ═══════════════
+// طراحی: docs/COMMISSION_DESIGN.md — پول با Int ریال (قاعدهٔ پروژه)؛ نرخ با rateBp
+// (نقطهٔ پایه: 500 = 5.00%)؛ Snapshot نرخ/نقش روی Commission؛ بدون DROP.
+
+model CommissionRule {
+  id            String    @id @default(cuid())
+  partnerId     String? // null = قانون پیش‌فرض برای همهٔ شرکا
+  role          String // VISITOR | SALES_MANAGER | ...
+  rateBp        Int // نرخ پورسانت برحسب نقطهٔ پایه (۵۰۰ = ۵٪)
+  minAmountRls  Int? // حداقل مبلغ پورسانت برای اعمال — کمتر از آن رد می‌شود
+  maxAmountRls  Int? // سقف مبلغ پورسانت
+  effectiveFrom DateTime  @default(now())
+  effectiveTo   DateTime?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  partner      Partner?     @relation("CommissionRules", fields: [partnerId], references: [id])
+  commissions  Commission[]
+
+  @@index([partnerId, role, isActive, effectiveFrom])
+}
+
+model Commission {
+  id            String          @id @default(cuid())
+  orderId       String
+  visitorId     String // گیرنده پورسانت = order.visitorId ?? order.createdById
+  partnerId     String? // null فقط برای کالاهای واقعاً بی‌شریک (پس از backfill نادر)
+  ruleId        String?
+  baseAmountRls Int // جمع lineTotalRls اقلام آن شریک در این سفارش
+  rateBp        Int // Snapshot نرخ اعمال‌شده
+  amountRls     Int // مبلغ نهایی پس از min/max و گرد کردن
+  role          String // Snapshot نقش گیرنده هنگام محاسبه
+  status        String          @default("PENDING") // PENDING | PAID | CANCELLED
+  paidAt        DateTime?
+  paidById      String?
+  notes         String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  order    Order           @relation(fields: [orderId], references: [id])
+  visitor  User            @relation("VisitorCommissions", fields: [visitorId], references: [id])
+  partner  Partner?        @relation(fields: [partnerId], references: [id])
+  rule     CommissionRule? @relation(fields: [ruleId], references: [id])
+  paidBy   User?           @relation("PaidCommissions", fields: [paidById], references: [id])
+
+  @@unique([orderId, visitorId, partnerId])
+  @@index([visitorId, status])
+  @@index([partnerId, status])
+  @@index([createdAt])
+}
+
+model ExpenseCategory {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  color     String?
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+
+  expenses  Expense[]
 }

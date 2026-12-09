@@ -76,17 +76,24 @@ const PERMISSIONS: Array<[string, string]> = [
   ['territories.manage', 'مدیریت مناطق فروش'],
   ['audit.view', 'مشاهده Audit Log'],
   ['messages.use', 'پیام‌رسانی داخلی'],
+  // پورسانت چندشریکی — فاز پورسانت (مستند: docs/COMMISSION_DESIGN.md بخش ۵)
+  ['commissions.view.own', 'مشاهده پورسانت خود'],
+  ['commissions.view.all', 'مشاهده پورسانت همه'],
+  ['commissions.pay', 'ثبت پرداخت پورسانت'],
+  ['commissions.manage', 'مدیریت قوانین و محاسبه مجدد پورسانت'],
+  ['finance.expenses.view', 'مشاهده هزینه‌های کسب‌وکار'],
+  ['finance.expenses.manage', 'ثبت و ویرایش هزینه‌های کسب‌وکار'],
 ]
 
 // ─── نقش‌ها و مجوزها ───
 const ROLE_PERMS: Record<string, string[]> = {
   ADMIN: PERMISSIONS.map(p => p[0]),
-  SALES_MANAGER: ['dashboard.view','products.view','customers.view','customers.manage','suppliers.view','orders.view','orders.create','orders.confirm','orders.cancel','orders.creditApprove','inventory.view','finance.view','returns.view','returns.manage','deliveries.manage','visits.view','visits.manage','reports.view','messages.use','territories.manage','partners.manage'],
-  FINANCE_MANAGER: ['dashboard.view','customers.view','orders.view','inventory.view','finance.view','finance.receipts','finance.payments','reports.view','returns.view','messages.use'],
+  SALES_MANAGER: ['dashboard.view','products.view','customers.view','customers.manage','suppliers.view','orders.view','orders.create','orders.confirm','orders.cancel','orders.creditApprove','inventory.view','finance.view','returns.view','returns.manage','deliveries.manage','visits.view','visits.manage','reports.view','messages.use','territories.manage','commissions.view.all','partners.manage'],
+  FINANCE_MANAGER: ['dashboard.view','customers.view','orders.view','inventory.view','finance.view','finance.receipts','finance.payments','reports.view','returns.view','messages.use','commissions.pay','finance.expenses.view','finance.expenses.manage'],
   WAREHOUSE_MANAGER: ['dashboard.view','products.view','products.manage','inventory.view','inventory.receive','inventory.adjust','inventory.issue','inventory.transfer','orders.view','returns.view','returns.manage','deliveries.manage','reports.view','messages.use'],
   PURCHASING_OFFICER: ['dashboard.view','products.view','products.manage','suppliers.view','suppliers.manage','inventory.view','inventory.receive','finance.view','messages.use'],
-  VISITOR: ['dashboard.view','products.view','customers.view','orders.view','orders.create','inventory.view','visits.manage','visits.view','finance.receipts','messages.use'],
-  ACCOUNTANT: ['dashboard.view','customers.view','orders.view','finance.view','finance.receipts','finance.payments','reports.view','messages.use'],
+  VISITOR: ['dashboard.view','products.view','customers.view','orders.view','orders.create','inventory.view','visits.manage','visits.view','finance.receipts','messages.use','commissions.view.own'],
+  ACCOUNTANT: ['dashboard.view','customers.view','orders.view','finance.view','finance.receipts','finance.payments','reports.view','messages.use','finance.expenses.view'],
   DISPATCHER: ['dashboard.view','orders.view','inventory.view','inventory.issue','deliveries.manage','visits.view','messages.use'],
   DRIVER: ['orders.view', 'messages.use', 'deliveries.view.own', 'deliveries.complete', 'deliveries.return'],
   SUPPORT: ['dashboard.view','customers.view','orders.view','products.view','messages.use','visits.view'],

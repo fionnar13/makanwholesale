@@ -6,6 +6,7 @@ import { nextNumber } from '@/lib/numbering'
 import { resolveOrderPrices } from '@/lib/pricing'
 import { reserveStockAtomic, releaseStockAtomic, customerBalance } from '@/lib/inventory'
 import { applyDeliveryEffects, notifyLowStockAfterDelivery } from '@/lib/delivery-effects'
+import { accrueCommissionsForOrder, cancelCommissionsForOrder } from '@/lib/commissions'
 import { emitTelegramEvent } from '@/lib/integrations/telegram'
 import { audit } from '@/lib/audit'
 import { notifyPermissionCodes, notifyUser } from '@/lib/notify'
@@ -304,6 +305,15 @@ export async function transitionOrder(
           userId: user.id, note: opts.note ?? def.note,
         },
       })
+
+      // پورسانت چندشریکی — تحریک: markPaid/complete → ساخت (idempotent)؛ cancel/reject → معکوس PENDING
+      // (فاز پورسانت — docs/COMMISSION_DESIGN.md؛ مسیر نقدی راننده در deliveries.ts هم‌ارز complete هوک شده است)
+      if (action === 'markPaid' || action === 'complete') {
+        await accrueCommissionsForOrder(tx, order.id)
+      }
+      if (action === 'cancel' || action === 'reject') {
+        await cancelCommissionsForOrder(tx, order.id, action === 'cancel' ? 'CANCELLED_WITH_ORDER' : 'REJECTED_WITH_ORDER')
+      }
 
       switch (action) {
         case 'reject':
