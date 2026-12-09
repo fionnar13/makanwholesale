@@ -869,7 +869,7 @@ model CommissionRule {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  partner      Partner?     @relation("CommissionRules", fields: [partnerId], references: [id])
+  partner      Partner?     @relation("CommissionRules", fields: [partnerId], references: [id], onDelete: Cascade)
   commissions  Commission[]
 
   @@index([partnerId, role, isActive, effectiveFrom])
