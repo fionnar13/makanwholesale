@@ -44,6 +44,7 @@ model User {
   stockTransfersCreated StockTransfer[] @relation("StockTransferCreator") // فاز ۳ بخش C — انتقال‌هایی که این کاربر ثبت کرده
   visitorCommissions Commission[] @relation("VisitorCommissions") // پورسانت‌های متعلق به این فروشنده
   paidCommissions    Commission[] @relation("PaidCommissions") // پرداخت‌های پورسانتی که این کاربر ثبت کرده
+  partnerShares      PartnerShare[] @relation("PartnerShareholdings") // سهام‌داری‌های این کاربر در شرکای تجاری
 }
 
 model Role {
@@ -101,6 +102,28 @@ model Partner {
   // پورسانت چندشریکی — قوانین سهم شریک و پورسانت‌های متعلق به او (فاز پورسانت)
   commissionRules CommissionRule[] @relation("CommissionRules")
   commissions     Commission[]
+
+  // سهام‌داران شریک — فاز سهام‌داری (additive)
+  shares PartnerShare[] @relation("PartnerShares")
+}
+
+// سهام‌داری شرکای تجاری — سناریو: یک صاحب کار با دو شریک سهام‌دار؛ گزارش سهم هر سهام‌دار
+// از فروش/سود. shareBp بر نقطهٔ پایهٔ ۱۰۰۰۰ (۵۰۰۰ = ۵۰٪) — هم‌قرارداد با rateBp پورسانت.
+// جمع shareBp شرکای هر Partner باید ≤ ۱۰۰۰۰ باشد (باقیمانده = سهم صاحب کار) — گارد در lib.
+model PartnerShare {
+  id        String   @id @default(cuid())
+  partnerId String
+  userId    String // سهام‌دار — کاربر سامانه
+  shareBp   Int // ۵۰۰۰ = ۵۰٪ — عدد صحیح، بین ۱ و ۱۰۰۰۰
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  partner Partner @relation("PartnerShares", fields: [partnerId], references: [id], onDelete: Cascade)
+  user    User    @relation("PartnerShareholdings", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([partnerId, userId])
+  @@index([userId])
 }
 
 model Session {

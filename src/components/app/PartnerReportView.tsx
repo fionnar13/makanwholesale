@@ -5,7 +5,7 @@
 // PartnersTab (named): فهرست/ایجاد/ویرایش/فعال-غیرفعال/حذف روی APIهای موجود بخش B
 //   و دکمه «گزارش این شریک» که PartnerReportView را در گفتگو باز می‌کند.
 import { useEffect, useState } from 'react'
-import { apiFetch, useApiData, DataTable, JDate, Field, formatFaNumber } from './kit'
+import { apiFetch, useApiData, DataTable, JDate, Field, formatFaNumber, Money } from './kit'
 import type { SessionUserLike } from './types'
 import { PartnerReportPanel } from './PartnerReportPanel'
 import { Button } from '@/components/ui/button'
@@ -17,7 +17,7 @@ import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { toast } from 'sonner'
-import { BarChart3, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
+import { BarChart3, Pencil, PieChart, Plus, RefreshCw, Search, Trash2, Users } from 'lucide-react'
 
 type PartnerRow = {
   id: string
@@ -62,6 +62,8 @@ export function PartnersTab({ user }: { user: SessionUserLike }) {
   const [editing, setEditing] = useState<PartnerRow | null>(null)
   const [deleting, setDeleting] = useState<PartnerRow | null>(null)
   const [reporting, setReporting] = useState<PartnerRow | null>(null)
+  const [sharesOf, setSharesOf] = useState<PartnerRow | null>(null)
+  const [shareReportOf, setShareReportOf] = useState<PartnerRow | null>(null)
   const [togglingId, setTogglingId] = useState<string | null>(null)
 
   const toggleActive = async (p: PartnerRow, next: boolean) => {
@@ -149,6 +151,12 @@ export function PartnersTab({ user }: { user: SessionUserLike }) {
                 <Button variant="ghost" size="sm" onClick={() => setReporting(p)} aria-label="گزارش این شریک" title="گزارش این شریک">
                   <BarChart3 className="h-3.5 w-3.5" />
                 </Button>
+                <Button variant="ghost" size="sm" onClick={() => setSharesOf(p)} aria-label="سهام‌داران" title="سهام‌داران این شریک">
+                  <Users className="h-3.5 w-3.5" />
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setShareReportOf(p)} aria-label="گزارش سهم سهام‌داران" title="گزارش سهم سهام‌داران از فروش/سود">
+                  <PieChart className="h-3.5 w-3.5" />
+                </Button>
                 <Button variant="ghost" size="sm" onClick={() => setEditing(p)} aria-label="ویرایش"><Pencil className="h-3.5 w-3.5" /></Button>
                 {isAdmin && (
                   <Button variant="ghost" size="sm" className="text-rose-600 hover:text-rose-700" onClick={() => setDeleting(p)} aria-label="حذف" title="حذف — فقط مدیر کل">
@@ -168,6 +176,23 @@ export function PartnersTab({ user }: { user: SessionUserLike }) {
       <CreatePartnerDialog open={createOpen} onOpenChange={setCreateOpen} onCreated={reload} />
       {editing && (
         <EditPartnerDialog partner={editing} onOpenChange={o => !o && setEditing(null)} onSaved={reload} />
+      )}
+
+      {/* سهام‌داران این شریک — مدیریت سهم‌ها + دکمهٔ گزارش سهم */}
+      {sharesOf && (
+        <ShareholdersDialog
+          partner={sharesOf}
+          onOpenChange={o => !o && setSharesOf(null)}
+          onOpenReport={p => { setSharesOf(null); setShareReportOf(p) }}
+        />
+      )}
+
+      {/* گزارش سهم سهام‌داران از فروش/سود — فاز سهام‌داری */}
+      {shareReportOf && (
+        <ShareReportDialog
+          partner={shareReportOf}
+          onOpenChange={o => !o && setShareReportOf(null)}
+        />
       )}
 
       {/* گزارش این شریک — PartnerReportView روی مسیر [id]/reports */}
@@ -356,6 +381,323 @@ function EditPartnerDialog({ partner, onOpenChange, onSaved }: {
             <Button size="sm" onClick={submit} disabled={busy || businessName.trim().length < 2}>ذخیره</Button>
           </div>
         </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ─── سهام‌داران شریک — فاز سهام‌داری (PartnerShare) ───
+// سناریو: یک صاحب کار با دو شریک سهام‌دار — سهم هر سهام‌دار از فروش/سود
+// shareBp بر نقطهٔ پایهٔ ۱۰۰۰۰ (۵۰۰۰ = ۵۰٪)؛ UI درصد وارد می‌کند و به bp تبدیل می‌شود
+type ShareRowUI = {
+  id: string
+  userId: string
+  userName: string
+  userPhone: string | null
+  shareBp: number
+  percent: number
+  note: string | null
+}
+
+export function ShareholdersDialog({ partner, onOpenChange, onOpenReport }: {
+  partner: PartnerRow
+  onOpenChange: (o: boolean) => void
+  onOpenReport: (p: PartnerRow) => void
+}) {
+  const { data, loading, reload } = useApiData<{ shares: ShareRowUI[]; allocatedBp: number; remainingBp: number }>(`/api/partners/${partner.id}/shares`)
+  const [addOpen, setAddOpen] = useState(false)
+  const [editingShare, setEditingShare] = useState<ShareRowUI | null>(null)
+  const [deletingShare, setDeletingShare] = useState<ShareRowUI | null>(null)
+
+  const shares = data?.shares ?? []
+  const remainingPct = (data?.remainingBp ?? 0) / 100
+
+  const doDelete = async () => {
+    if (!deletingShare) return
+    try {
+      await apiFetch(`/api/partners/${partner.id}/shares/${deletingShare.id}`, { method: 'DELETE' })
+      toast.success('سهم حذف شد — باقیمانده به صاحب کار برمی‌گردد')
+      setDeletingShare(null)
+      reload()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'خطا در حذف سهم')
+      setDeletingShare(null)
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto" dir="rtl">
+        <DialogHeader>
+          <DialogTitle>سهام‌داران — {partner.businessName}</DialogTitle>
+          <DialogDescription>
+            جمع سهم‌های سهام‌داران حداکثر ۱۰۰٪ است؛ باقیمانده سهم صاحب کار است. مبنای گزارش: فروش و سود تخمینی (فرمول D3) گزارش شریک.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
+          <span>سهم باقیمانده (صاحب کار)</span>
+          <Badge className={remainingPct === 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'} dir="ltr">
+            {formatFaNumber(remainingPct)}٪
+          </Badge>
+        </div>
+
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={() => onOpenReport(partner)} disabled={shares.length === 0}>
+            <PieChart className="h-3.5 w-3.5 ml-1" /> گزارش سهم از فروش/سود
+          </Button>
+          <Button size="sm" onClick={() => setAddOpen(true)} disabled={remainingPct <= 0}>
+            <Plus className="h-4 w-4 ml-1" /> سهام‌دار جدید
+          </Button>
+        </div>
+
+        <DataTable
+          columns={[
+            {
+              key: 'user', header: 'سهام‌دار', cell: (s: ShareRowUI) => (
+                <div>
+                  <div className="text-sm font-medium">{s.userName}</div>
+                  {s.userPhone && <div className="text-[11px] text-muted-foreground" dir="ltr">{s.userPhone}</div>}
+                </div>
+              ),
+            },
+            { key: 'pct', header: 'سهم', cell: (s: ShareRowUI) => <span className="text-sm font-bold" dir="ltr">{formatFaNumber(s.percent)}٪</span> },
+            { key: 'note', header: 'یادداشت', cell: (s: ShareRowUI) => <span className="text-xs text-muted-foreground">{s.note ?? '—'}</span> },
+            {
+              key: 'actions', header: '', cell: (s: ShareRowUI) => (
+                <div className="flex gap-1 justify-end">
+                  <Button variant="ghost" size="sm" onClick={() => setEditingShare(s)} aria-label="ویرایش سهم"><Pencil className="h-3.5 w-3.5" /></Button>
+                  <Button variant="ghost" size="sm" className="text-rose-600 hover:text-rose-700" onClick={() => setDeletingShare(s)} aria-label="حذف سهم"><Trash2 className="h-3.5 w-3.5" /></Button>
+                </div>
+              ),
+            },
+          ]}
+          rows={shares}
+          loading={loading}
+          rowKey={(s: ShareRowUI) => s.id}
+          empty="هنوز سهام‌داری ثبت نشده — کل سهم فعلاً متعلق به صاحب کار است"
+        />
+
+        {addOpen && (
+          <ShareFormDialog
+            partnerId={partner.id}
+            remainingBp={data?.remainingBp ?? 0}
+            onOpenChange={o => { if (!o) { setAddOpen(false); reload() } }}
+          />
+        )}
+        {editingShare && (
+          <ShareFormDialog
+            partnerId={partner.id}
+            share={editingShare}
+            remainingBp={(data?.remainingBp ?? 0) + editingShare.shareBp}
+            onOpenChange={o => { if (!o) { setEditingShare(null); reload() } }}
+          />
+        )}
+
+        <AlertDialog open={!!deletingShare} onOpenChange={o => !o && setDeletingShare(null)}>
+          <AlertDialogContent dir="rtl">
+            <AlertDialogHeader>
+              <AlertDialogTitle>حذف سهم سهام‌دار</AlertDialogTitle>
+              <AlertDialogDescription>
+                سهم «{deletingShare?.userName}» حذف شود؟ باقیمانده به سهم صاحب کار برمی‌گردد.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>انصراف</AlertDialogCancel>
+              <AlertDialogAction className="bg-rose-600 hover:bg-rose-700" onClick={doDelete}>حذف</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// فرم افزودن/ویرایش سهم — درصد در UI، shareBp در API (۵۰٪ = ۵۰۰۰bp)
+function ShareFormDialog({ partnerId, share, remainingBp, onOpenChange }: {
+  partnerId: string
+  share?: ShareRowUI
+  remainingBp: number
+  onOpenChange: (o: boolean) => void
+}) {
+  const { data: users } = useApiData<UserLite[]>(share ? null : '/api/users')
+  const [userId, setUserId] = useState(share?.userId ?? '')
+  const [pct, setPct] = useState(share ? String(share.percent) : '')
+  const [note, setNote] = useState(share?.note ?? '')
+  const [busy, setBusy] = useState(false)
+  const remainingPct = remainingBp / 100
+
+  const submit = async () => {
+    const pctNum = Number(pct)
+    if (!Number.isFinite(pctNum) || pctNum <= 0 || pctNum > 100) {
+      toast.error('سهم باید عددی بین ۰ و ۱۰۰ درصد باشد')
+      return
+    }
+    if (!share && pctNum > remainingPct) {
+      toast.error(`سهم بیشتر از باقیماندهٔ قابل تخصیص است (${formatFaNumber(remainingPct)}٪)`)
+      return
+    }
+    setBusy(true)
+    try {
+      const shareBp = Math.round(pctNum * 100)
+      if (share) {
+        await apiFetch(`/api/partners/${partnerId}/shares/${share.id}`, { method: 'PUT', body: JSON.stringify({ shareBp, note: note.trim() || null }) })
+        toast.success('سهم به‌روزرسانی شد')
+      } else {
+        await apiFetch(`/api/partners/${partnerId}/shares`, { method: 'POST', body: JSON.stringify({ userId, shareBp, note: note.trim() || null }) })
+        toast.success('سهام‌دار ثبت شد')
+      }
+      onOpenChange(false)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'خطا در ذخیرهٔ سهم')
+    } finally { setBusy(false) }
+  }
+
+  return (
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md" dir="rtl">
+        <DialogHeader>
+          <DialogTitle>{share ? 'ویرایش سهم' : 'سهام‌دار جدید'}</DialogTitle>
+          <DialogDescription>
+            {share ? 'تغییر درصد سهم — جمع با سایر سهام‌داران نباید از ۱۰۰٪ بگذرد' : `سهم قابل تخصیص فعلی: ${formatFaNumber(remainingPct)}٪`}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3">
+          {!share && (
+            <Field label="کاربر سهام‌دار" required>
+              <Select value={userId} onValueChange={setUserId}>
+                <SelectTrigger><SelectValue placeholder="انتخاب کاربر…" /></SelectTrigger>
+                <SelectContent className="max-h-60">
+                  {(users ?? []).map(u => (
+                    <SelectItem key={u.id} value={u.id} disabled={!u.isActive}>
+                      {u.name} {u.phone ? <span dir="ltr" className="text-muted-foreground">({u.phone})</span> : null}{!u.isActive ? ' — غیرفعال' : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
+          <Field label="سهم (درصد)" required hint={`حداکثر مجاز در این فرم: ${formatFaNumber(remainingPct)}٪`}>
+            <Input dir="ltr" inputMode="decimal" value={pct} onChange={e => setPct(e.target.value)} placeholder="مثلاً 50" />
+          </Field>
+          <Field label="یادداشت">
+            <Input value={note} onChange={e => setNote(e.target.value)} placeholder="مثلاً سهام‌دار ۵۰٪ طبق قرارداد" />
+          </Field>
+          <div className="flex justify-end gap-2 mt-1">
+            <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={busy}>انصراف</Button>
+            <Button size="sm" onClick={submit} disabled={busy || (!share && !userId) || !pct}>ذخیره</Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ─── گزارش سهم سهام‌داران از فروش/سود — مبنا: گزارش شریک (فروش DELIVERED/COMPLETED + سود D3 تخمینی) ───
+type ShareReportShareRowUI = { userId: string; userName: string; percent: number; salesShareRls: number; profitShareRls: number }
+type ShareReportPartnerUI = {
+  partnerId: string
+  businessName: string
+  salesTotalRls: number
+  grossEstimatedRls: number
+  cogsUnavailableQtyBase: number
+  shares: ShareReportShareRowUI[]
+  allocatedSalesRls: number
+  allocatedProfitRls: number
+  unallocated: { percent: number; salesRls: number; profitRls: number }
+}
+type ShareReportUI = { from: string; to: string; partners: ShareReportPartnerUI[]; totals: { salesRls: number; grossEstimatedRls: number } }
+type ShareReportRow = { key: string; name: string; percent: number; sales: number; profit: number; isOwner?: boolean }
+
+export function ShareReportDialog({ partner, onOpenChange }: {
+  partner: PartnerRow
+  onOpenChange: (o: boolean) => void
+}) {
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [qs, setQs] = useState(`partnerId=${partner.id}`)
+  const [submitted, setSubmitted] = useState(false)
+  const { data, loading } = useApiData<ShareReportUI>(submitted ? `/api/partner-shares/report?${qs}` : null)
+
+  const apply = () => {
+    const p = new URLSearchParams()
+    p.set('partnerId', partner.id)
+    if (from) p.set('from', new Date(from).toISOString())
+    if (to) p.set('to', new Date(to).toISOString())
+    setQs(p.toString())
+    setSubmitted(true)
+  }
+
+  const rows: ShareReportRow[] = []
+  const pr = data?.partners?.[0]
+  if (pr) {
+    for (const s of pr.shares) rows.push({ key: s.userId, name: s.userName, percent: s.percent, sales: s.salesShareRls, profit: s.profitShareRls })
+    rows.push({ key: '__owner', name: 'صاحب کار (تخصیص‌نشده)', percent: pr.unallocated.percent, sales: pr.unallocated.salesRls, profit: pr.unallocated.profitRls, isOwner: true })
+  }
+
+  return (
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto" dir="rtl">
+        <DialogHeader>
+          <DialogTitle>گزارش سهم سهام‌داران — {partner.businessName}</DialogTitle>
+          <DialogDescription>
+            فروش بازه = سفارش‌های تحویل‌شده/تکمیل‌شده؛ سود = سود ناخالص تخمینی فرمول D3 گزارش شریک. مشاهده در Audit ثبت می‌شود.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="از تاریخ">
+            <Input type="date" value={from} onChange={e => setFrom(e.target.value)} />
+          </Field>
+          <Field label="تا تاریخ">
+            <Input type="date" value={to} onChange={e => setTo(e.target.value)} />
+          </Field>
+        </div>
+        <div className="flex justify-end">
+          <Button size="sm" variant="outline" onClick={apply}>
+            <RefreshCw className="h-3.5 w-3.5 ml-1" /> محاسبه
+          </Button>
+        </div>
+
+        {loading ? (
+          <p className="text-sm text-muted-foreground py-6 text-center">در حال محاسبه…</p>
+        ) : !submitted ? (
+          <p className="text-sm text-muted-foreground py-6 text-center">بازه را انتخاب و «محاسبه» را بزنید — پیش‌فرض اگر بازه ندهید اول ماه جاری تا اکنون است</p>
+        ) : !pr ? (
+          <p className="text-sm text-muted-foreground py-6 text-center">داده‌ای برای این بازه یافت نشد</p>
+        ) : (
+          <div className="space-y-3">
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-lg border p-2">
+                <div className="text-[11px] text-muted-foreground">فروش بازه</div>
+                <div className="text-sm font-bold"><Money rls={pr.salesTotalRls} /></div>
+              </div>
+              <div className="rounded-lg border p-2">
+                <div className="text-[11px] text-muted-foreground">سود تخمینی (D3)</div>
+                <div className="text-sm font-bold"><Money rls={pr.grossEstimatedRls} /></div>
+              </div>
+              <div className="rounded-lg border p-2">
+                <div className="text-[11px] text-muted-foreground">بهای ناموجود (لات بی‌هزینه)</div>
+                <div className="text-sm font-bold" dir="ltr">{formatFaNumber(pr.cogsUnavailableQtyBase)}</div>
+              </div>
+            </div>
+
+            <DataTable
+              columns={[
+                { key: 'name', header: 'سهام‌دار', cell: (r: ShareReportRow) => <span className={`text-sm ${r.isOwner ? 'text-muted-foreground' : 'font-medium'}`}>{r.name}</span> },
+                { key: 'pct', header: 'سهم', cell: (r: ShareReportRow) => <span className="text-sm" dir="ltr">{formatFaNumber(r.percent)}٪</span> },
+                { key: 'sales', header: 'سهم از فروش', cell: (r: ShareReportRow) => <span className="text-sm"><Money rls={r.sales} /></span> },
+                { key: 'profit', header: 'سهم از سود', cell: (r: ShareReportRow) => <span className="text-sm"><Money rls={r.profit} /></span> },
+              ]}
+              rows={rows}
+              rowKey={(r: ShareReportRow) => r.key}
+              empty="هنوز سهام‌داری ثبت نشده است"
+            />
+            <p className="text-[11px] text-muted-foreground">
+              جمع سهم‌ها با گرد کردن هر ردیف محاسبه می‌شود؛ باقیماندهٔ گرد کردن در سطر «صاحب کار» می‌ماند تا هیچ ریالی گم نشود.
+            </p>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   )
