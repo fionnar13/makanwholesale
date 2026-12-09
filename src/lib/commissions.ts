@@ -151,10 +151,15 @@ export async function accrueCommissionsForOrder(
   if (!(COMMISSION_BASE_STATUSES as readonly string[]).includes(order.status)) {
     return { created: 0, rejected: 0, skipped: true }
   }
-  const existing = await tx.commission.count({
-    where: { orderId, status: { not: 'CANCELLED' } },
+  // گارد idempotency + کلیدهای اشغال‌شده — ردیف CANCELLED هم کلید یکتای
+  // (سفارش، گیرنده، شریک) را اشغال می‌کند؛ گروه معکوس‌شدهٔ مرجوعی نباید دوباره ساخته شود
+  // (فاز پورسانت-مرجوعی: مرجوعیِ تأییدشده با هر تحریک دوباره پورسانت نمی‌سازد)
+  const existingRows = await tx.commission.findMany({
+    where: { orderId },
+    select: { partnerId: true, status: true },
   })
-  if (existing > 0 && !opts?.ignoreExisting) return { created: 0, rejected: 0, skipped: true }
+  const existingKeys = new Set(existingRows.map(c => c.partnerId ?? ''))
+  if (existingRows.length > 0 && !opts?.ignoreExisting) return { created: 0, rejected: 0, skipped: true }
 
   const recipientId = pickRecipient(order)
   const user = await tx.user.findUnique({
@@ -177,8 +182,10 @@ export async function accrueCommissionsForOrder(
   let created = 0
   let rejected = 0
   for (const group of aggregateItemsByPartner(order.items)) {
-    // گروه‌های تسویه‌شده (PAID) دست‌نخورده می‌مانند — Snapshot پورسانت پرداخت‌شده حفظ است
+    // گروه‌های تسویه‌شده (PAID) و معکوس‌شده (CANCELLED با مرجوعی/لغو) دست‌نخورده می‌مانند —
+    // Snapshot حفظ است و ساخت مجدد به قید یکتا هم نمی‌خورد
     if (opts?.settledKeys?.has(group.partnerId ?? '')) { continue }
+    if (existingKeys.has(group.partnerId ?? '')) { continue }
     const rule = resolveRule(candidateRules, group.partnerId, role, now)
     if (!rule) { rejected++; continue }
     const amount = calcCommissionAmount(group.baseAmountRls, rule.rateBp, rule.minAmountRls, rule.maxAmountRls)
@@ -214,9 +221,134 @@ export async function cancelCommissionsForOrder(
   return res.count
 }
 
+// ───────────────── معکوس پورسانت هنگام مرجوعی (فاز پورسانت-مرجوعی) ─────────────────
+// قرارداد: مرجوعیِ تأییدشده → پورسانت PENDING معکوس یا تعدیل می‌شود؛ PAID دست‌نخورده می‌ماند
+// (بازخواست پورسانت پرداخت‌شده فرایند جداگانهٔ مالی است — خارج از این فاز).
+
+export type ReturnImpactItem = {
+  productId: string
+  qtyBase: number
+  lineTotalRls: number
+  partnerId: string | null
+}
+
+export type ReturnImpact = {
+  valueByPartner: Map<string, number> // کلید = partnerId ?? '' — ارزش ریالی مرجوعی هر گروه شریک
+  isFullReturn: boolean // همهٔ اقلام سفارش به‌طور کامل مرجوع شده‌اند
+}
+
+/**
+ * اثر ریالی مرجوعی per شریک + تشخیص مرجوعی کامل — خالص و تست‌پذیر بدون DB.
+ * ارزش هر قلم = round(lineTotalRls / qtyBase × مقدار مرجوعی) — دقیقاً همان فرمول
+ * سند اعتبار مسیر returns/[id] تا مالی و پورسانت هم‌مبنا باشند.
+ * مقدار مرجوعی از qtyBase سفارش بیشتر فرض نمی‌شود (گارد دفاعی).
+ */
+export function computeReturnImpact(
+  orderItems: ReturnImpactItem[],
+  returnedQtyByProduct: Map<string, number>,
+): ReturnImpact {
+  const valueByPartner = new Map<string, number>()
+  let isFullReturn = orderItems.length > 0
+  for (const oi of orderItems) {
+    const raw = returnedQtyByProduct.get(oi.productId) ?? 0
+    const returned = Math.min(raw, oi.qtyBase)
+    if (returned > 0 && oi.qtyBase > 0) {
+      const value = Math.round((oi.lineTotalRls / oi.qtyBase) * returned)
+      const key = oi.partnerId ?? ''
+      valueByPartner.set(key, (valueByPartner.get(key) ?? 0) + value)
+    }
+    if (returned < oi.qtyBase) isFullReturn = false
+  }
+  return { valueByPartner, isFullReturn }
+}
+
+/**
+ * اعمال اثر مرجوعی روی پورسانت‌های یک سفارش (داخل ترنزکشن فراخوان):
+ * • مرجوعی کامل → همهٔ PENDING همان سفارش CANCELLED (همان قرارداد لغو سفارش)
+ * • مرجوعی جزئی → فقط گروه‌های شریکِ دارای مرجوعی:
+ *     باقیماندهٔ پایه ≤ ۰ → CANCELLED؛ وگرنه کاهش پایه + بازمحاسبهٔ amountRls با
+ *     همان Snapshot نرخ (rateBp). گاردهای min/max قانون فقط در لحظهٔ ساخت اعمال
+ *     شده‌اند و در تعدیل بازاعمال نمی‌شوند (Snapshot حفظ است).
+ * گروه‌های شریکِ بدون مرجوعی و همهٔ PAID دست‌نخورده می‌مانند.
+ */
+export async function reverseCommissionsForReturn(
+  tx: Tx,
+  orderId: string,
+  impact: ReturnImpact,
+  note?: string,
+): Promise<{ cancelled: number; adjusted: number }> {
+  if (impact.isFullReturn) {
+    const cancelled = await cancelCommissionsForOrder(tx, orderId, note ?? 'CANCELLED_WITH_RETURN')
+    return { cancelled, adjusted: 0 }
+  }
+  if (impact.valueByPartner.size === 0) return { cancelled: 0, adjusted: 0 }
+  const pendings = await tx.commission.findMany({ where: { orderId, status: 'PENDING' } })
+  let cancelled = 0
+  let adjusted = 0
+  for (const c of pendings) {
+    const value = impact.valueByPartner.get(c.partnerId ?? '')
+    if (value == null) continue // شریک بدون مرجوعی — دست‌نخورده
+    const remaining = c.baseAmountRls - value
+    if (remaining <= 0) {
+      await tx.commission.update({
+        where: { id: c.id },
+        data: { status: 'CANCELLED', notes: note ?? 'CANCELLED_WITH_RETURN' },
+      })
+      cancelled++
+    } else {
+      await tx.commission.update({
+        where: { id: c.id },
+        data: {
+          baseAmountRls: remaining,
+          amountRls: Math.round((remaining * c.rateBp) / 10000),
+          notes: note ?? 'ADJUSTED_WITH_RETURN',
+        },
+      })
+      adjusted++
+    }
+  }
+  return { cancelled, adjusted }
+}
+
+/**
+ * معکوس پورسانت بر اساس همهٔ درخواست‌های مرجوعیِ بسته‌شدهٔ سفارش — نقطهٔ هوک یکتا
+ * برای مسیر بررسی مرجوعی (returns/[id]) و محاسبهٔ مجدد (recalculateCommissions).
+ * فقط اقلامِ دارای disposition غیر PENDING شمرده می‌شوند (هم‌مبنا با سند اعتبار).
+ * ترتیب فراخوانی در مسیر بررسی: پس از بستن درخواست (status=CLOSED) داخل همان ترنزکشن.
+ */
+export async function applyReturnReversal(
+  tx: Tx,
+  orderId: string,
+  note?: string,
+): Promise<{ cancelled: number; adjusted: number; fullReturn: boolean }> {
+  const closedItems = await tx.returnItem.findMany({
+    where: { request: { orderId, status: 'CLOSED' }, disposition: { not: 'PENDING' } },
+    select: { productId: true, qtyBase: true },
+  })
+  const qtyMap = new Map<string, number>()
+  for (const r of closedItems) {
+    qtyMap.set(r.productId, (qtyMap.get(r.productId) ?? 0) + r.qtyBase)
+  }
+  const orderItems = await tx.orderItem.findMany({
+    where: { orderId },
+    select: { productId: true, qtyBase: true, lineTotalRls: true, product: { select: { partnerId: true } } },
+  })
+  const impact = computeReturnImpact(
+    orderItems.map(i => ({
+      productId: i.productId, qtyBase: i.qtyBase, lineTotalRls: i.lineTotalRls,
+      partnerId: i.product?.partnerId ?? null,
+    })),
+    qtyMap,
+  )
+  const res = await reverseCommissionsForReturn(tx, orderId, impact, note)
+  return { ...res, fullReturn: impact.isFullReturn }
+}
+
 /**
  * محاسبهٔ مجدد بازه — فقط سفارش‌های PAID/COMPLETED؛ داخل ترنزکشن per سفارش:
  * حذف PENDINGهای همان سفارش و بازسازی فقط گروه‌های تسویه‌نشده؛ PAID/CANCELLED دست‌نخورده می‌مانند.
+ * پس از بازسازی، معکوس مرجوعی همان سفارش دوباره اعمال می‌شود (فاز پورسانت-مرجوعی) —
+ * تا بازسازی هرگز پورسانتِ مرجوع‌شده را دوباره زنده نکند (کامل → CANCELLED؛ جزئی → تعدیل).
  */
 export async function recalculateCommissions(
   db: PrismaClient,
@@ -236,7 +368,10 @@ export async function recalculateCommissions(
       })
       const settledKeys = new Set(existing.filter(c => c.status === 'PAID').map(c => c.partnerId ?? ''))
       await tx.commission.deleteMany({ where: { orderId: o.id, status: 'PENDING' } })
-      return accrueCommissionsForOrder(tx, o.id, { ignoreExisting: true, settledKeys })
+      const accrual = await accrueCommissionsForOrder(tx, o.id, { ignoreExisting: true, settledKeys })
+      // معکوس مرجوعی دوباره اعمال می‌شود تا پورسانت مرجوع‌شده با بازسازی زنده نشود
+      const reversal = await applyReturnReversal(tx, o.id, 'RECALC_PRESERVE_RETURN')
+      return { ...accrual, reversal }
     })
     totalCreated += res.created
   }

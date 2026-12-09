@@ -8,6 +8,7 @@ import { db } from '@/lib/db'
 import { ApiError, handler, ok, parseBody } from '@/lib/api'
 import { requirePerm } from '@/lib/auth'
 import { audit } from '@/lib/audit'
+import { applyReturnReversal } from '@/lib/commissions'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -57,7 +58,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const body = await parseBody(req, reviewSchema)
     const rr = await db.returnRequest.findUnique({
       where: { id },
-      include: { order: { include: { items: true } }, items: true },
+      include: { order: { include: { items: { include: { product: { select: { partnerId: true } } } } } }, items: true },
     })
     if (!rr) throw new ApiError(404, 'NOT_FOUND', 'درخواست مرجوعی یافت نشد')
     if (rr.status === 'CLOSED') throw new ApiError(409, 'BAD_STATE', 'این درخواست قبلاً بسته شده است')
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       }
     }
 
-    const creditRls = await db.$transaction(async tx => {
+    const result = await db.$transaction(async tx => {
       let credit = 0
       for (const it of body.items) {
         const ri = rr.items.find(x => x.id === it.itemId)!
@@ -124,10 +125,13 @@ export async function POST(req: NextRequest, ctx: Ctx) {
           financialPosted: credit > 0,
         },
       })
-      return credit
+      // معکوس پورسانت هنگام مرجوعی — فاز پورسانت-مرجوعی: پس از بستن درخواست،
+      // پورسانت‌های PENDING سفارش معکوس (کامل) یا تعدیل (جزئی) می‌شوند؛ PAID دست‌نخورده
+      const commissionReversal = await applyReturnReversal(tx, rr.orderId, 'CANCELLED_WITH_RETURN')
+      return { credit, commissionReversal }
     })
 
-    await audit({ userId: user.id, action: 'return.review', entityType: 'ReturnRequest', entityId: rr.id, after: { creditRls, dispositions: body.items } })
-    return ok({ creditRls }, 201)
+    await audit({ userId: user.id, action: 'return.review', entityType: 'ReturnRequest', entityId: rr.id, after: { creditRls: result.credit, commissionReversal: result.commissionReversal, dispositions: body.items } })
+    return ok({ creditRls: result.credit, commissionReversal: result.commissionReversal }, 201)
   })
 }
