@@ -1,0 +1,113 @@
+/* =========================================================
+   تم «Makan × Tunely» — زبان طراحی الهام‌گرفته از Tunely Music Dashboard
+   فاز ۰ بازطراحی صفحه ورود — فقط CSS و زبان بصری برداشت شده است؛
+   هیچ محتوا، تصویر یا داده‌ای از داشبورد موزیک کپی نشده است.
+
+   ثبت در سیستم: globals.css این فایل را با یک @import وارد می‌کند و
+   Tailwind 4 (CSS-first) بلوک @theme و @utilityهای آن را inline پردازش می‌کند.
+
+   یادداشت نام‌گذاری: توکن «muted» مرجع (#5d6b79) با توکن shadcn موجود
+   (--color-muted) تداخل داشت و تغییر رنگ گستردهٔ UI فعلی را در پی داشت؛
+   بنابراین با همان مقدار تحت نام --color-ink-500 ثبت شد.
+
+   Radius قراردادی کارت‌ها/پیل‌ها با مقیاس پیش‌فرض Tailwind (rounded-2xl/3xl)
+   و مقادیر دلخواه rounded-[30px] / rounded-[36px] تأمین می‌شود — توکن اضافه لازم نیست.
+
+   افکت‌ها (transition/hover/focus) با کلاس‌های استاندارد Tailwind روی
+   کامپوننت‌ها اعمال می‌شوند: transition-all duration-200 ease-[cubic-bezier(.2,.8,.2,1)]
+   و همیشه همراه motion-reduce:transition-none برای احترام به prefers-reduced-motion.
+   ========================================================= */
+
+@theme {
+  /* برند — فیروزه‌ای ملایم (teal) */
+  --color-brand-50: #f0f6f7;
+  --color-brand-100: #d9e8ea;
+  --color-brand-300: #8fc9c6;
+  --color-brand-500: #3e8c94;
+  --color-brand-700: #2f6f77;
+
+  /* شب‌مه‌های سرمه‌ای — سایدبار و کارت تیره */
+  --color-navy-700: #34495f;
+  --color-navy-800: #2c3e53;
+
+  /* متن‌ها — سه سطح روشنایی */
+  --color-ink-900: #22303f;
+  --color-ink-700: #41505f;
+  --color-ink-500: #5d6b79;
+
+  /* سطوح صحنه — زمینهٔ آبی-خاکستری نرم */
+  --color-surface: #7d8ea1;
+  --color-surface-2: #9aa9b9;
+}
+
+/* شیشهٔ روشن — کارت مرکزی، پنل‌ها و فرم‌ها */
+@utility glass {
+  background: rgba(226, 233, 240, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow:
+    0 18px 34px -20px rgba(25, 40, 55, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+/* شیشهٔ تیره — سایدبار و ستون معرفی (گرادیانت سرمه‌ای) */
+@utility glass-dark {
+  background: linear-gradient(180deg, var(--color-navy-700), var(--color-navy-800));
+  box-shadow:
+    0 24px 40px -20px rgba(15, 25, 40, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.15);
+}
+
+/* پیل فیروزه‌ای — دکمهٔ اصلی (Submit) */
+@utility pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #56a3aa, var(--color-brand-700));
+  color: #ffffff;
+  box-shadow:
+    0 10px 18px -8px rgba(30, 90, 95, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.15);
+}
+
+/* کارت نرم — سطح ملایم برای آمار و آیتم‌های فرعی */
+@utility card-soft {
+  background: linear-gradient(160deg, rgba(215, 224, 232, 0.7), rgba(182, 196, 209, 0.7));
+  border-radius: 22px;
+}
+
+/* صحنهٔ پس‌زمینه — روی یک div ثابت (fixed inset-0) اعمال می‌شود
+   (معادل body::after مرجع؛ بدون دست‌زدن به body تا با قالب فعلی تداخل نکند) */
+@utility mk-bg-scene {
+  background:
+    radial-gradient(1200px 700px at 80% -10%, #c3cfdb 0%, transparent 60%),
+    radial-gradient(900px 600px at -10% 110%, #6f8296 0%, transparent 60%),
+    linear-gradient(160deg, var(--color-surface-2), var(--color-surface));
+}
+
+/* دانهٔ بتن — لایهٔ نویز SVG بسیار ملایم روی صحنه؛ هرگز تعامل را نمی‌گیرد */
+@utility mk-grain {
+  pointer-events: none;
+  opacity: 0.18;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ورودی شیشه‌ای — قرارداد بصری ورودی‌های صفحات auth
+   (کلاس کمکی برای هم‌ترازی فرم‌ها؛ خود کامپوننت Input همان را حمل می‌کند) */
+@utility input-glass {
+  height: 3rem;
+  padding-inline: 1rem;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.4);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  color: var(--color-ink-900);
+}
