@@ -2,6 +2,8 @@
 @import "tw-animate-css";
 /* تم «Makan × Tunely» — توکن‌های طراحی بازطراحی صفحه ورود (فاز ۰) */
 @import "../styles/themes/makan-tunely.css";
+/* تم «ورود بنکداری» — پورت دقیق bonakdari-auth.html (طرح دو ستونه، بدون شیشه) */
+@import "../styles/themes/bonakdari-auth.css";
 
 @custom-variant dark (&:is(.dark *));
 
