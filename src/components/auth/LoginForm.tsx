@@ -1,15 +1,14 @@
 'use client'
-// فرم ورود — کیت «Makan × Tunely» (فاز ۲ بازطراحی)
+// فرم ورود — بازنویسی دقیق bonakdari-auth.html (فیلدهای ۵۰px با آیکون + دکمهٔ سبز گرادیانت)
 // منطق احراز هویت دست‌نخورده: همان POST /api/auth/login با apiFetch موجود پروژه؛
-// فقط اعتبارسنجی سمت کلاینت (validation.ts) و زبان بصری جدید اضافه شده است
-import { useState, type FormEvent } from "react"
-import { ShieldAlert } from "lucide-react"
-import { toast } from "sonner"
-import { apiFetch, ApiClientError } from "@/components/app/kit"
-import { Button } from "@/components/mk/Button"
-import { Input } from "@/components/mk/Input"
-import { validatePhone, validatePassword } from "./validation"
-import { GoogleButton } from "./GoogleButton"
+// اعتبارسنجی سمت کلاینت همان validation.ts تحت تست unit (^09\d{9}$ و رمز >= ۶ کاراکتر)
+import { useState, type FormEvent } from 'react'
+import Link from 'next/link'
+import { toast } from 'sonner'
+import { apiFetch, ApiClientError } from '@/components/app/kit'
+import { validatePhone, validatePassword } from './validation'
+import { GoogleButton } from './GoogleButton'
+import { DemoAccounts, MailIcon, PasswordControl } from './bonakdari'
 
 export type LoginSuccessUser = { id: string; name: string; phone: string | null }
 
@@ -17,19 +16,23 @@ export function LoginForm({
   onSuccess,
   authError,
   onRetry,
+  showDemo = true,
+  onGoRegister,
 }: {
   onSuccess: (u: LoginSuccessUser) => void
   authError?: string | null
   onRetry?: () => void
+  showDemo?: boolean
+  onGoRegister: () => void
 }) {
-  const [phone, setPhone] = useState("")
-  const [password, setPassword] = useState("")
+  const [phone, setPhone] = useState('')
+  const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState<{ phone?: string; password?: string }>({})
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    // اعتبارسنجی پیش از ارسال — همان قرارداد سرور (^09\d{9}$ و رمز >= ۶ کاراکتر)
+    // اعتبارسنجی پیش از ارسال — همان قرارداد سرور
     const errs: { phone?: string; password?: string } = {}
     const phoneErr = validatePhone(phone)
     const passErr = validatePassword(password)
@@ -41,100 +44,110 @@ export function LoginForm({
     setBusy(true)
     try {
       // پاسخ /api/auth/login فقط شناسه‌های پایه را برمی‌گرداند (مطابق Login.tsx موجود)
-      const me = await apiFetch<LoginSuccessUser>("/api/auth/login", {
-        method: "POST",
+      const me = await apiFetch<LoginSuccessUser>('/api/auth/login', {
+        method: 'POST',
         body: JSON.stringify({ phone: phone.trim(), password }),
       })
       toast.success(`خوش آمدید ${me.name}`)
       onSuccess(me)
     } catch (err) {
-      toast.error(err instanceof ApiClientError || err instanceof Error ? err.message : "ورود ناموفق بود")
+      toast.error(err instanceof ApiClientError || err instanceof Error ? err.message : 'ورود ناموفق بود')
     } finally {
       setBusy(false)
     }
   }
 
+  const fill = (p: string, pass: string) => {
+    setPhone(p)
+    setPassword(pass)
+    setErrors({})
+  }
+
   return (
-    <form onSubmit={submit} className="grid gap-4" noValidate>
-      <div className="grid gap-1.5">
-        <label htmlFor="mk-login-phone" className="text-xs font-medium text-ink-700">
-          شماره موبایل
-        </label>
-        <Input
-          id="mk-login-phone"
-          name="phone"
-          dir="ltr"
-          inputMode="numeric"
-          autoComplete="username"
-          placeholder="09xxxxxxxxx"
-          value={phone}
-          invalid={Boolean(errors.phone)}
-          aria-describedby={errors.phone ? "mk-login-phone-error" : undefined}
-          onChange={e => {
-            setPhone(e.target.value)
-            if (errors.phone) setErrors(prev => ({ ...prev, phone: undefined }))
-          }}
-          required
-        />
-        {errors.phone && (
-          <p id="mk-login-phone-error" role="alert" className="text-[11px] text-rose-600">
-            {errors.phone}
-          </p>
-        )}
+    <form className="bd-view active" onSubmit={submit} noValidate>
+      <h1>خوش برگشتید</h1>
+      <p className="bd-lead">برای مشاهده قیمت‌های عمده و ثبت سفارش وارد حساب خود شوید.</p>
+
+      {/* ورود با گوگل + خطای callback گوگل — وقتی مدیر فعال و پیکربندی کرده باشد */}
+      <GoogleButton />
+
+      <div className={`bd-field${errors.phone ? ' invalid' : ''}`}>
+        <label htmlFor="bd-login-phone">شماره موبایل</label>
+        <div className="bd-control">
+          <input
+            id="bd-login-phone"
+            name="phone"
+            type="text"
+            dir="ltr"
+            className="ltr"
+            inputMode="numeric"
+            autoComplete="username"
+            placeholder="09xxxxxxxxx"
+            value={phone}
+            aria-invalid={errors.phone ? true : undefined}
+            aria-describedby={errors.phone ? 'bd-login-phone-error' : undefined}
+            onChange={e => {
+              setPhone(e.target.value)
+              if (errors.phone) setErrors(prev => ({ ...prev, phone: undefined }))
+            }}
+            required
+          />
+          <MailIcon />
+        </div>
+        <div className="bd-err" id="bd-login-phone-error" role="alert">
+          {errors.phone ?? 'شماره موبایل معتبر وارد کنید.'}
+        </div>
       </div>
 
-      <div className="grid gap-1.5">
-        <label htmlFor="mk-login-password" className="text-xs font-medium text-ink-700">
-          رمز عبور
-        </label>
-        <Input
-          id="mk-login-password"
-          name="password"
-          type="password"
-          dir="ltr"
-          autoComplete="current-password"
-          placeholder="••••••••"
+      <div className={`bd-field${errors.password ? ' invalid' : ''}`}>
+        <label htmlFor="bd-login-password">رمز عبور</label>
+        <PasswordControl
+          id="bd-login-password"
           value={password}
-          invalid={Boolean(errors.password)}
-          aria-describedby={errors.password ? "mk-login-password-error" : undefined}
           onChange={e => {
             setPassword(e.target.value)
             if (errors.password) setErrors(prev => ({ ...prev, password: undefined }))
           }}
-          required
+          autoComplete="current-password"
+          invalid={Boolean(errors.password)}
         />
-        {errors.password && (
-          <p id="mk-login-password-error" role="alert" className="text-[11px] text-rose-600">
-            {errors.password}
-          </p>
-        )}
+        <div className="bd-err" id="bd-login-password-error" role="alert">
+          {errors.password ?? 'رمز عبور حداقل ۶ کاراکتر است.'}
+        </div>
       </div>
 
       {authError && (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3 grid gap-2" role="alert">
-          <div className="flex items-start gap-2 text-xs text-amber-900">
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-            <span>{authError}</span>
-          </div>
+        <div className="bd-alert" role="alert">
+          <span>{authError}</span>
           {onRetry && (
-            <Button
-              type="button"
-              variant="secondary"
-              className="h-8 w-auto px-3 py-1 text-xs"
-              onClick={onRetry}
-            >
+            <button type="button" className="bd-link" onClick={onRetry}>
               تلاش مجدد برای برقراری نشست
-            </Button>
+            </button>
           )}
         </div>
       )}
 
-      {/* دکمهٔ اصلی — پیل فیروزه‌ای کیت */}
-      <Button type="submit" disabled={busy} className="mt-1 w-full">
-        {busy ? "در حال ورود…" : "ورود به حساب"}
-      </Button>
+      <div className="bd-row">
+        <label className="bd-check">
+          <input type="checkbox" defaultChecked /> مرا به خاطر بسپار
+        </label>
+        <Link href="/forgot-password" className="bd-link">فراموشی رمز عبور؟</Link>
+      </div>
 
-      <GoogleButton />
+      <button className={`bd-btn${busy ? ' loading' : ''}`} type="submit" disabled={busy}>
+        <span className="bd-btn-t">{busy ? 'در حال ورود…' : 'ورود به حساب'}</span>
+        <span className="bd-sp" aria-hidden />
+      </button>
+
+      <p className="bd-foot">
+        حساب ندارید؟{' '}
+        <button type="button" className="bd-link" onClick={onGoRegister}>
+          ثبت‌نام کنید
+        </button>
+      </p>
+
+      {/* حساب‌های نمایشی — پایین فرم؛ کلیک = پر شدن فیلدها */}
+      {showDemo && <DemoAccounts onFill={fill} />}
     </form>
   )
 }
