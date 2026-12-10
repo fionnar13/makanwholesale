@@ -14,7 +14,7 @@ export function Input({
     <input
       aria-invalid={invalid || undefined}
       className={cn(
-        "input-glass w-full text-sm placeholder:text-ink-500 outline-none",
+        "input-glass w-full text-sm placeholder:text-ink-700 outline-none",
         "transition-all duration-200 motion-reduce:transition-none",
         "focus:ring-2 focus:ring-brand-500/50 focus:border-white/80",
         invalid && "ring-2 ring-rose-400/60 border-rose-300/70",

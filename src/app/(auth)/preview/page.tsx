@@ -85,7 +85,7 @@ export default function DashboardPreviewPage() {
       {/* نشانِ نمایشی بودن — این صفحه هیچ دادهٔ واقعی نمی‌خواند */}
       <div className="mb-3 flex items-center justify-between px-1">
         <Badge variant="brand">پیش‌نمایش نمایشی — بدون فراخوانی API</Badge>
-        <span className="text-[11px] text-ink-500">زبان طراحی «Makan × Tunely» — فاز ۴</span>
+        <span className="text-[11px] text-ink-700">زبان طراحی «Makan × Tunely» — فاز ۴</span>
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[250px_1fr]">
@@ -97,7 +97,7 @@ export default function DashboardPreviewPage() {
             </span>
             <div>
               <p className="text-sm font-medium">سلام، مدیر</p>
-              <p className="text-[11px] text-white/60">پنل مدیریت بنکداری</p>
+              <p className="text-[11px] text-white/70">پنل مدیریت بنکداری</p>
             </div>
           </div>
           <nav className="grid gap-1" aria-label="ناوبری پیش‌نمایش">
@@ -133,7 +133,7 @@ export default function DashboardPreviewPage() {
             </h1>
             <div className="flex h-11 min-w-56 items-center gap-2.5 rounded-full bg-gradient-to-b from-white/85 to-white/60 px-4 shadow-[inset_0_2px_4px_rgba(40,60,80,0.18),0_1px_0_rgba(255,255,255,0.6)]">
               <Search className="size-4 text-ink-700" aria-hidden />
-              <span className="text-xs text-ink-500">جستجوی سریع در سفارش‌ها و مشتریان…</span>
+              <span className="text-xs text-ink-700">جستجوی سریع در سفارش‌ها و مشتریان…</span>
             </div>
             <IconButton variant="light" badgeCount={3} aria-label="اعلان‌ها">
               <ClipboardList className="size-5" aria-hidden />
@@ -164,9 +164,9 @@ export default function DashboardPreviewPage() {
                 </span>
                 <p className="text-sm font-semibold text-ink-900">{s.label}</p>
                 <p className="mt-1.5 text-2xl font-bold tracking-tight text-ink-900">
-                  {s.value} <span className="text-xs font-normal text-ink-700">{s.unit}</span>
+                  {s.value} <span className="text-xs font-normal text-ink-900">{s.unit}</span>
                 </p>
-                <p className="mt-2 text-[11px] text-ink-700">{s.hint}</p>
+                <p className="mt-2 text-[11px] text-ink-900">{s.hint}</p>
               </div>
             ))}
           </div>

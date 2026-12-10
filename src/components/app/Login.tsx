@@ -187,7 +187,7 @@ export default function Login({ onSuccess, authError, onRetry, site }: {
     : {}
   // کلاس ورودی‌ها در حالت تم جدید — قرارداد شیشه‌ای کیت (روی Input شادکن با cn ادغام می‌شود)
   const themedInput = themed
-    ? 'h-12 rounded-2xl bg-white/40 backdrop-blur-md border-white/60 text-ink-900 placeholder:text-ink-500 focus-visible:ring-2 focus-visible:ring-brand-500/50'
+    ? 'h-12 rounded-2xl bg-white/40 backdrop-blur-md border-white/60 text-ink-900 placeholder:text-ink-700 focus-visible:ring-2 focus-visible:ring-brand-500/50'
     : undefined
 
   return (
@@ -237,7 +237,7 @@ export default function Login({ onSuccess, authError, onRetry, site }: {
             )}
 
             {side.footer && (
-              <p className={`text-xs ${sideLight ? 'text-white/50' : 'text-sidebar-foreground/40'}`}>{side.footer}</p>
+              <p className={`text-xs ${sideLight ? 'text-white/70' : 'text-sidebar-foreground/40'}`}>{side.footer}</p>
             )}
           </div>
         </div>
@@ -315,7 +315,7 @@ export default function Login({ onSuccess, authError, onRetry, site }: {
             {/* ورود با گوگل — فقط وقتی مدیر فعال و پیکربندی کرده باشد */}
             {googleAvailable && (
               <>
-                <div className={`flex items-center gap-3 text-[11px] ${formLight ? 'text-white/60' : themed ? 'text-ink-500' : 'text-muted-foreground'}`}>
+                <div className={`flex items-center gap-3 text-[11px] ${formLight ? 'text-white/60' : themed ? 'text-ink-700' : 'text-muted-foreground'}`}>
                   <span className={`h-px flex-1 ${formLight ? 'bg-white/30' : themed ? 'bg-white/60' : 'bg-stone-200'}`} aria-hidden />
                   یا
                   <span className={`h-px flex-1 ${formLight ? 'bg-white/30' : themed ? 'bg-white/60' : 'bg-stone-200'}`} aria-hidden />

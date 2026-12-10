@@ -21,7 +21,7 @@ export function IconButton({
         "focus-visible:ring-2 focus-visible:ring-brand-500/50",
         variant === "light"
           ? "bg-gradient-to-b from-[#e6edf3] to-[#bfcdd9] text-ink-700 shadow-[0_8px_16px_-8px_rgba(30,45,60,0.6)] ring-1 ring-white/60"
-          : "bg-gradient-to-b from-[#5aa6ad] to-brand-700 text-white shadow-[0_8px_16px_-8px_rgba(30,90,95,0.8)] ring-1 ring-white/30",
+          : "bg-gradient-to-b from-brand-700 to-[#275962] text-white shadow-[0_8px_16px_-8px_rgba(30,90,95,0.8)] ring-1 ring-white/30",
         className,
       )}
       {...props}

@@ -8,9 +8,9 @@ import { cn } from "@/lib/utils"
 export type MkButtonVariant = "primary" | "secondary" | "ghost"
 
 const styles: Record<MkButtonVariant, string> = {
-  // پیل فیروزه‌ای — دکمهٔ اصلی فرم‌ها
+  // پیل فیروزه‌ای — دکمهٔ اصلی فرم‌ها (استوپ‌های تیره برای AA متن سفید)
   primary:
-    "text-white bg-gradient-to-b from-[#56a3aa] to-brand-700 shadow-lg shadow-teal-900/30 hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0 active:brightness-100",
+    "text-white bg-gradient-to-b from-brand-700 to-[#275962] shadow-lg shadow-teal-900/30 hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0 active:brightness-100",
   // سطح شیشه‌ای روشن — دکمهٔ فرعی روی صحنه
   secondary:
     "bg-white/60 backdrop-blur-md border border-white/60 text-ink-900 hover:bg-white/80 hover:-translate-y-0.5 active:translate-y-0",

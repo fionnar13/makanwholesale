@@ -44,7 +44,7 @@ export function GoogleButton() {
 
   return (
     <>
-      <div className="flex items-center gap-3 text-[11px] text-ink-500">
+      <div className="flex items-center gap-3 text-[11px] text-ink-700">
         <span className="h-px flex-1 bg-white/50" aria-hidden />
         یا
         <span className="h-px flex-1 bg-white/50" aria-hidden />
@@ -53,7 +53,7 @@ export function GoogleButton() {
         <GoogleG />
         <span>ورود با گوگل</span>
       </Button>
-      <p className="text-center text-[10px] leading-5 text-ink-500">
+      <p className="text-center text-[10px] leading-5 text-ink-700">
         ورود با گوگل در تب جدید انجام می‌شود؛ با اولین ورود، حساب با نقش «کاربر آنلاین» ساخته می‌شود
       </p>
     </>

@@ -24,7 +24,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         {children}
         <Link
           href="/"
-          className="rounded-full px-4 py-1.5 text-[11px] font-medium text-white/85 outline-none transition-all duration-200 motion-reduce:transition-none hover:bg-white/15 hover:text-white focus-visible:ring-2 focus-visible:ring-brand-300/60"
+          className="rounded-full bg-white/60 px-4 py-1.5 text-[11px] font-medium text-ink-900 outline-none transition-all duration-200 motion-reduce:transition-none hover:bg-white/75 focus-visible:ring-2 focus-visible:ring-brand-500/50"
         >
           بازگشت به صفحه اصلی سامانه
         </Link>

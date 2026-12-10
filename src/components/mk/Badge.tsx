@@ -6,7 +6,7 @@ export type MkBadgeVariant = "soft" | "brand" | "dark"
 
 const styles: Record<MkBadgeVariant, string> = {
   soft: "bg-gradient-to-b from-brand-50 to-brand-100 text-ink-700",
-  brand: "bg-gradient-to-b from-[#56a3aa] to-brand-700 text-white",
+  brand: "bg-gradient-to-b from-brand-700 to-[#275962] text-white",
   dark: "bg-gradient-to-b from-navy-700 to-navy-800 text-white",
 }
 

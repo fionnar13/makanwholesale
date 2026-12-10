@@ -30,7 +30,7 @@ export function AuthPanel({ initialTab = "login" }: { initialTab?: AuthTab }) {
           alt="لوگو"
           className="hidden"
           fallback={
-            <span className="grid size-12 place-items-center rounded-2xl bg-gradient-to-b from-[#56a3aa] to-brand-700 text-xl font-black text-white shadow-lg shadow-teal-900/30">
+            <span className="grid size-12 place-items-center rounded-2xl bg-gradient-to-b from-brand-700 to-[#275962] text-xl font-black text-white shadow-lg shadow-teal-900/30">
               ب
             </span>
           }
@@ -38,7 +38,7 @@ export function AuthPanel({ initialTab = "login" }: { initialTab?: AuthTab }) {
         <h1 className="text-xl font-bold text-ink-900">
           {tab === "login" ? "ورود به حساب" : "ثبت‌نام در سامانه"}
         </h1>
-        <p className="text-xs leading-6 text-ink-500">
+        <p className="text-xs leading-6 text-ink-700">
           سامانه بنکداری هوشمند — سفارش‌گیری، انبار، مالی و ارسال
         </p>
       </div>
@@ -52,7 +52,7 @@ export function AuthPanel({ initialTab = "login" }: { initialTab?: AuthTab }) {
       )}
 
       {/* فوتر کارت — فراموشی رمز و سوییچ ثبت‌نام */}
-      <div className="grid gap-1.5 border-t border-white/60 pt-4 text-center text-xs text-ink-500">
+      <div className="grid gap-1.5 border-t border-white/60 pt-4 text-center text-xs text-ink-700">
         <Link
           href="/forgot-password"
           className="inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 font-medium text-ink-700 outline-none transition-all duration-200 motion-reduce:transition-none hover:bg-white/40 hover:text-ink-900 focus-visible:ring-2 focus-visible:ring-brand-500/50"
@@ -67,7 +67,7 @@ export function AuthPanel({ initialTab = "login" }: { initialTab?: AuthTab }) {
               <button
                 type="button"
                 onClick={() => setTab(toggleTab(tab))}
-                className="font-semibold text-brand-700 underline-offset-4 outline-none transition-all duration-200 motion-reduce:transition-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-500/50"
+                className="font-semibold text-[#1f515a] underline-offset-4 outline-none transition-all duration-200 motion-reduce:transition-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-500/50"
               >
                 ثبت‌نام
               </button>
@@ -78,7 +78,7 @@ export function AuthPanel({ initialTab = "login" }: { initialTab?: AuthTab }) {
               <button
                 type="button"
                 onClick={() => setTab(toggleTab(tab))}
-                className="font-semibold text-brand-700 underline-offset-4 outline-none transition-all duration-200 motion-reduce:transition-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-500/50"
+                className="font-semibold text-[#1f515a] underline-offset-4 outline-none transition-all duration-200 motion-reduce:transition-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-500/50"
               >
                 ورود
               </button>

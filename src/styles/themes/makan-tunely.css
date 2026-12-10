@@ -60,7 +60,9 @@
     inset 0 -2px 0 rgba(0, 0, 0, 0.15);
 }
 
-/* پیل فیروزه‌ای — دکمهٔ اصلی (Submit) */
+/* پیل فیروزه‌ای — دکمهٔ اصلی (Submit)
+   برای پاس AA (>= 4.5:1 متن سفید)، بالای گرادیانت brand-700 است
+   (مقدار مرجع #56a3aa فقط برای سطوح تزئینی بدون متن حفظ شده است) */
 @utility pill {
   display: inline-flex;
   align-items: center;
@@ -68,7 +70,7 @@
   gap: 8px;
   padding: 10px 20px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #56a3aa, var(--color-brand-700));
+  background: linear-gradient(180deg, var(--color-brand-700), #275962);
   color: #ffffff;
   box-shadow:
     0 10px 18px -8px rgba(30, 90, 95, 0.8),
