@@ -1,9 +1,14 @@
 # گزارش وضعیت سامانه بنکداری هوشمند — نسخه فعلی
 
-> تاریخ به‌روزرسانی: ۱۴۰۵/۰۹/۱۹ (۲۰۲۶-۱۲-۱۰) — بازطراحی صفحه ورود با زبان بصری «Makan × Tunely» روی شاخهٔ `feature/tunely-inspired-redesign` (جزئیات کامل: `docs/AUTH_REDESIGN.md`)
+> تاریخ به‌روزرسانی: ۱۴۰۵/۰۹/۱۹ (۲۰۲۶-۱۲-۱۰) — بازنویسی UI ورود مطابق bonakdari-auth.html روی شاخهٔ `feature/auth-bonakdari-match` (جزئیات کامل: `docs/AUTH_REDESIGN.md` بخش ۰)
 > این سند گزارش صادقانه درصد تکمیل ماژول‌ها، نتایج واقعی تست‌ها و نقشه راه ادامه است.
 
-## ۰) آخرین تغییر — بازطراحی UI ورود (شاخهٔ مستقل، منتظر merge)
+## ۰) آخرین تغییر — بازنویسی UI ورود مطابق bonakdari-auth.html (شاخهٔ مستقل، منتظر merge)
+
+- به درخواست کارفرما UI ورود (هر دو سطح: SPA در `/` و مسیر `/login`) از تم شیشه‌ای Tunely به **طرح دو ستونهٔ دقیق فایل مرجع bonakdari-auth.html** بازنویسی شد: فرم سفید + بنر فروشگاه (auth-grocery.webp، ۱۳۶KB) + پس‌زمینهٔ صفحه (auth-page-bg.webp، ۱۱۰KB) — جزئیات در `docs/AUTH_REDESIGN.md` بخش ۰
+- دکمهٔ اصلی سبز تیره `#1f5240`، آیکون‌های مو‌به‌مو مرجع (پوشه/قفل/چشم/گوگل)، تب‌های ورود/ثبت‌نام با نشانگر کشویی، حساب‌های نمایشی کلیک‌پذیر پایین فرم، موبایل ≤900px با هدر تصویری و کارت هم‌پوشان
+- منطق احراز هویت کاملاً دست‌نخورده (apiFetch/login/google/گوگل‌callback)؛ بدون API جدید، بدون migration، بدون dependency جدید؛ زبان Tunely فقط در `/preview` مانده است
+- تست واقعی: build سبز + PostgreSQL محلی + ورود UI با 09120000000 / Admin#1404 موفق → نشست «مدیر سامانه»؛ console بدون خطا؛ typecheck و ۱۸۷/۱۸۷ unit سبز
 
 - تم `makan-tunely` (توکن‌های @theme + utilityهای glass/pill/…) + استخراج پس‌زمینهٔ auth به webp (۱۳۶KB)
 - کیت مشترک `src/components/mk/` + کامپوننت‌های `src/components/auth/` + مسیرهای جدید `/login`، `/forgot-password`، `/preview`
