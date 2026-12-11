@@ -91,3 +91,63 @@
 - هیچ متغیر محیطی جدیدی لازم نیست؛ لیست پیش‌نمایش ایستا برای بازبینی مرورگری:
   `/design-reference/liquid-glass-redesign.html` (نمونهٔ خودکفای کارفرما)
 - Vercel: بعد از push، مانند قبل Sync Fork و دیپلوی خودکار.
+
+---
+
+# راند پالیش — تب‌ها، نمودار دایره‌ای و سکشن‌های جامانده (۱۴۰۵/۰۹/۲۰)
+
+## ۱) تب‌ها (قرص لغزان + قطره) — ماموریت ۱
+
+- `src/components/ui/tabs.tsx` زیر پوستهٔ Liquid کلاس‌های کیت را می‌گیرد: لیست →
+  `lg-glass lg-tabs` + عنصر قرص `.lg-tabs__pill` (شامل `<i/>` افکت قطره)؛ تب‌ها → `lg-tab`.
+- موقعیت قرص از تبِ فعال اندازه‌گیری می‌شود (`offsetLeft/offsetTop/offsetWidth/offsetHeight`)
+  با `MutationObserver` (تغییر `data-state` رادیکال) + `ResizeObserver` + `document.fonts.ready`
+  و با transition خود CSS نرم می‌لغزد — دقیقاً مثل HTML مرجع. در تب‌های چندردیفی
+  (`flex-wrap`) قرص از ردیف هم عبور می‌کند.
+- هوک مشترک `src/hooks/use-lg-skin.ts` (`data-lg` روی `<html>` + MutationObserver) مرجع
+  تشخیص پوسته است؛ در پوستهٔ کلاسیک هیچ کلاس `lg-*`ی به مارک‌آپ اضافه نمی‌شود.
+- قواعد صیقل (خنثی‌سازی سایهٔ active شادِcn، ارتفاع، حالت چندردیفی و موبایل) در
+  `liquid-glass-theme.css` §۹ و §۱۳.
+- پوشش: Reports / Orders / Inventory / Finance / Users / Deliveries / Integrations /
+  AdminData / DriverApp / VisitorApp / PartnerReportPanel — همه از همین `ui/tabs.tsx` استفاده می‌کنند.
+
+## ۲) نمودارهای دایره‌ای — ماموریت ۲
+
+- **دونات داشبورد**: نمودار خطی/سطحی (AreaChart) → `PieChart` با `innerRadius="62%"` و
+  `cornerRadius` — «ترکیب فروش و وصول ۱۴ روز اخیر» با عدد مرکزی مجموع فروش و نسبت وصول.
+  بدون وابستگی جدید (Recharts موجود).
+- **حلقه‌های KPI**: کامپوننت `Ring` در `kit.tsx` با ساختار دقیق `.lg-ring` کیت (track/glow/
+  bar/shine + `--p` + انیمیشن `is-ready`)؛ `StatCard` با پراپ `pct` حالت `.lg-stat--ring`
+  می‌گیرد. درصدها فقط از دادهٔ واقعی API محاسبه می‌شوند (سهم امروز از میانگین ۱۴روزه،
+  خرید/فروش ماه، حاشیهٔ سود، وصول امروز نسبت به فروش، بدهی نسبت به فروش ماه).
+- **پل رنگ**: Cellهای دونات hex برند (`#059669`/`#d97706`) دارند و زیر پوستهٔ Liquid با
+  `[fill=…]{fill:var(--lg-c1|c2)}` (§۱۲ + §۷) به پالت کیت بازنگاشت می‌شوند — کلاسیک
+  سبز/کهربایی می‌ماند، Liquid آبی مایع/طلایی می‌شود. Legend/Tooltip هم هم‌خانواده شدند.
+- نمودار میله‌ای گزارشات عمداً نمیله‌ای ماند (نمودار مقایسه‌ای است نه خطی) و فقط رنگش
+  با همان پل CSS هماهنگ می‌شود.
+
+## ۳) سکشن‌های جامانده — ماموریت ۳
+
+- **جدول‌ها** §۱۰: `data-slot` جدول shadcn → سرستون گرادیان شیشه‌ای `.lg-table`، ردیف
+  hover شیشه‌ای، تایپوگرافی ۱۳٫۵ — فقط CSS، بدون تغییر مارک‌آپ.
+- **ورودی/فیلتر/فرم** §۱۱: `input` / `textarea` / `select-trigger` → جعبهٔ شیشه‌ای
+  `.lg-input-box` (inset سفید + سایهٔ داخلی کیت + focus-ring مایع).
+- **KPI**: `StatCard` در پوستهٔ Liquid دقیقاً `.lg-glass .lg-stat` + نوار مایع
+  `.lg-stat__bar` + نشان تُن `.lg-stat__orb` (همان ساختار HTML مرجع).
+
+## ۴) رگرسیون و شواهد
+
+- `npm run typecheck` ✅ و `npm test` ✅ (۱۸۰/۱۸۰) — پس از تغییرات.
+- `docs/screenshots/lg-polish-dashboard-1280.png` — KPI حلقه‌دار شیشه‌ای
+- `docs/screenshots/lg-polish-dashboard-donut-1280.png` — دونات فروش/وصول با عدد مرکزی
+- `docs/screenshots/lg-polish-reports-1280.png` — تب شیشه‌ای + قرص + فیلتر شیشه‌ای + ستون آبی
+- `docs/screenshots/lg-polish-reports-tab-inventory-1280.png` — قرص پس از کلیک روی «انبار» لغزیده
+- `docs/screenshots/lg-polish-integrations-1280.png` — ۷ تب با قرص لغزان + فرم شیشه‌ای
+- `docs/screenshots/lg-polish-dashboard-375.png` / `lg-polish-reports-375.png` — موبایل ۳۷۵
+- `docs/screenshots/lg-polish-classic-dashboard-1280.png` — رگرسیون کلاسیک: بدون حلقه،
+  بدون شیشه، دونات با رنگ برند
+
+## ۵) اصلاح جانبی
+
+- باگ قدیمی `SalesReport` (گزارش‌ها): URL درخواست فاقد پیشوند `/api/reports?` بود و تب
+  «فروش» همیشه «پاسخ سرور معتبر نیست» می‌داد — اصلاح شد (یک خط).

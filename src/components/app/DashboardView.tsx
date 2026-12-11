@@ -2,7 +2,7 @@
 // داشبورد مدیریتی — ارقام واقعی از Database
 import { useApiData, Money, JDate, StatCard, Spinner, StatusBadge, Num, formatFaNumber } from './kit'
 import type { SessionUserLike, ViewKeyLike } from './types'
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import { AlertTriangle } from 'lucide-react'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
@@ -30,14 +30,6 @@ type DashboardData = {
   visitorPerf: Array<{ userId: string; name: string; orders: number; totalRls: number }>
 }
 
-// کوتاه‌سازی مبالغ محور برای خوانایی
-const shortMoney = (v: number) => {
-  if (v >= 1_000_000_000) return `${formatFaNumber(Math.round(v / 1_000_000_000))} میلیارد`
-  if (v >= 1_000_000) return `${formatFaNumber(Math.round(v / 1_000_000))} م`
-  if (v >= 1000) return `${formatFaNumber(Math.round(v / 1000))} ه`
-  return formatFaNumber(v)
-}
-
 export default function DashboardView({ user, go }: { user: SessionUserLike; go: (v: ViewKeyLike) => void }) {
   const { data, loading, error, reload } = useApiData<DashboardData>('/api/dashboard')
 
@@ -53,16 +45,38 @@ export default function DashboardView({ user, go }: { user: SessionUserLike; go:
   const d = data
   const s = d.statusCounts
 
+  /* ── Donut و حلقه‌های درصدی — همهٔ درصدها فقط از دادهٔ واقعی همین پاسخ API محاسبه می‌شوند ── */
+  const salesTotal14 = d.chart.reduce((acc, r) => acc + r.sales, 0)
+  const colTotal14 = d.chart.reduce((acc, r) => acc + r.collections, 0)
+  const avgDailySales = d.chart.length > 0 ? salesTotal14 / d.chart.length : 0
+  const clampPct = (v: number) => Math.max(0, Math.min(100, Math.round(v)))
+  // فروش امروز نسبت به میانگین روزهای اخیر (نمودار واقعی)
+  const pctTodayVsAvg = avgDailySales > 0 ? clampPct((d.salesTodayRls / avgDailySales) * 100) : undefined
+  // خرید ماه نسبت به فروش ماه
+  const pctPurchaseVsSales = d.salesMonthRls > 0 ? clampPct((d.purchaseMonthRls / d.salesMonthRls) * 100) : undefined
+  // حاشیهٔ سود ناخالص از فروش ماه
+  const pctMargin = d.salesMonthRls > 0 ? clampPct((d.grossProfitMonthRls / d.salesMonthRls) * 100) : undefined
+  // وصول امروز نسبت به فروش امروز
+  const pctCollectedToday = d.salesTodayRls > 0 ? clampPct((d.receiptsTodayRls / d.salesTodayRls) * 100) : undefined
+  // بدهی مشتریان نسبت به فروش ماه (میزان ریسک نقدینگی)
+  const pctDebtVsSales = d.salesMonthRls > 0 ? clampPct((d.totalDebtRls / d.salesMonthRls) * 100) : undefined
+  // دونات: فروش در برابر وصول — رنگ‌ها در پوستهٔ کلاسیک سبز/کهربایی برند و زیر پوستهٔ
+  // Liquid با پل CSS (liquid-glass-theme.css §۱۲) به var(--lg-c1)/var(--lg-c2) بازنگاشت می‌شوند
+  const donutData = [
+    { name: 'فروش', value: salesTotal14 },
+    { name: 'وصول', value: colTotal14 },
+  ]
+
   return (
     <div className="grid gap-6">
-      {/* شاخص‌های اصلی */}
+      {/* شاخص‌های اصلی — با حلقهٔ درصد شیشه‌ای (درصدها واقعی و از همین داده‌ها) */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <StatCard label="فروش امروز (فاکتور شده)" tone="good" value={<Money rls={d.salesTodayRls} />} hint={`${formatFaNumber(d.salesTodayCount)} فاکتور`} />
+        <StatCard label="فروش امروز (فاکتور شده)" tone="good" value={<Money rls={d.salesTodayRls} />} hint={`${formatFaNumber(d.salesTodayCount)} فاکتور`} pct={pctTodayVsAvg} ringCap="نسبت به میانگین ۱۴ روز اخیر" />
         <StatCard label="فروش ماه جاری" tone="good" value={<Money rls={d.salesMonthRls} />} hint={`${formatFaNumber(d.salesMonthCount)} فاکتور`} />
-        <StatCard label="خرید ماه جاری" value={<Money rls={d.purchaseMonthRls} />} hint="از تأمین‌کنندگان" />
-        <StatCard label="سود ناخالص تخمینی ماه" tone={d.grossProfitMonthRls >= 0 ? 'good' : 'bad'} value={<Money rls={d.grossProfitMonthRls} />} hint="بر مبنای بهای تمام‌شده لات‌های خروجی" />
-        <StatCard label="دریافت امروز" tone="good" value={<Money rls={d.receiptsTodayRls} />} hint={`${formatFaNumber(d.receiptsTodayCount)} دریافت`} />
-        <StatCard label="بدهی مشتریان (مطالبات)" tone="warn" value={<Money rls={d.totalDebtRls} />} hint={`بستانکاری: ${formatFaNumber(d.totalCreditRls / 10)} تومان`} />
+        <StatCard label="خرید ماه جاری" value={<Money rls={d.purchaseMonthRls} />} hint="از تأمین‌کنندگان" pct={pctPurchaseVsSales} ringCap="نسبت به فروش ماه" />
+        <StatCard label="سود ناخالص تخمینی ماه" tone={d.grossProfitMonthRls >= 0 ? 'good' : 'bad'} value={<Money rls={d.grossProfitMonthRls} />} hint="بر مبنای بهای تمام‌شده لات‌های خروجی" pct={pctMargin} ringCap="حاشیهٔ سود از فروش ماه" />
+        <StatCard label="دریافت امروز" tone="good" value={<Money rls={d.receiptsTodayRls} />} hint={`${formatFaNumber(d.receiptsTodayCount)} دریافت`} pct={pctCollectedToday} ringCap="وصول نسبت به فروش امروز" />
+        <StatCard label="بدهی مشتریان (مطالبات)" tone="warn" value={<Money rls={d.totalDebtRls} />} hint={`بستانکاری: ${formatFaNumber(d.totalCreditRls / 10)} تومان`} pct={pctDebtVsSales} ringCap="نسبت بدهی به فروش ماه" />
         <StatCard label="سفارش‌های جدید" tone={d.newOrders > 0 ? 'warn' : 'default'} value={formatFaNumber(d.newOrders)} hint={`در انتظار اقدام — شامل ثبت‌شده و رزرو`} />
         <StatCard label="موجودی قابل فروش" value={`${formatFaNumber(d.totalAvailableBase)} پایه`} hint={`${formatFaNumber(d.activeCustomers30d)} مشتری فعال در ۳۰ روز`} />
       </div>
@@ -83,30 +97,48 @@ export default function DashboardView({ user, go }: { user: SessionUserLike; go:
         )}
       </div>
 
-      {/* نمودار */}
-      <div className="rounded-xl border bg-card p-4" dir="ltr">
-        <div className="text-sm font-bold mb-3" dir="rtl">روند فروش و وصول مطالبات — ۱۴ روز اخیر</div>
-        <ResponsiveContainer width="100%" height={260}>
-          <AreaChart data={d.chart} margin={{ top: 5, right: 20, bottom: 5, left: 20 }}>
-            <defs>
-              <linearGradient id="gSales" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#059669" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="#059669" stopOpacity={0.05} />
-              </linearGradient>
-              <linearGradient id="gCol" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#d97706" stopOpacity={0.3} />
-                <stop offset="100%" stopColor="#d97706" stopOpacity={0.05} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
-            <XAxis dataKey="day" tick={{ fontSize: 11 }} reversed />
-            <YAxis tick={{ fontSize: 10 }} tickFormatter={shortMoney} orientation="right" width={70} />
-            <Tooltip formatter={(v: number) => [`${formatFaNumber(Math.round(v / 10))} تومان`]} labelStyle={{ direction: 'rtl' }} />
-            <Legend formatter={(v: string) => v === 'sales' ? 'فروش' : 'وصول'} />
-            <Area type="monotone" dataKey="sales" stroke="#059669" fill="url(#gSales)" strokeWidth={2} />
-            <Area type="monotone" dataKey="collections" stroke="#d97706" fill="url(#gCol)" strokeWidth={2} />
-          </AreaChart>
-        </ResponsiveContainer>
+      {/* نمودار دایره‌ای (Donut) — ترکیب فروش و وصول ۱۴ روز اخیر (به‌جای نمودار خطی، هماهنگ با Liquid Glass) */}
+      <div className="rounded-xl border bg-card p-4">
+        <div className="text-sm font-bold mb-3">ترکیب فروش و وصول — ۱۴ روز اخیر</div>
+        {salesTotal14 === 0 && colTotal14 === 0 ? (
+          <p className="text-sm text-muted-foreground text-center py-8">در ۱۴ روز اخیر فروش یا وصولی ثبت نشده است</p>
+        ) : (
+          <div className="relative" dir="ltr">
+            <ResponsiveContainer width="100%" height={260}>
+              <PieChart>
+                <Pie
+                  data={donutData}
+                  dataKey="value"
+                  nameKey="name"
+                  cx="50%"
+                  cy="46%"
+                  innerRadius="62%"
+                  outerRadius="88%"
+                  paddingAngle={3}
+                  cornerRadius={8}
+                  stroke="none"
+                  startAngle={90}
+                  endAngle={-270}
+                >
+                  <Cell fill="#059669" />
+                  <Cell fill="#d97706" />
+                </Pie>
+                <Tooltip formatter={(v: number, name: string) => [`${formatFaNumber(Math.round(v / 10))} تومان`, name]} />
+                <Legend />
+              </PieChart>
+            </ResponsiveContainer>
+            {/* عدد مرکزی دونات — مجموع فروش دوره */}
+            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none" style={{ paddingBottom: 40 }} dir="rtl">
+              <span className="text-xs text-muted-foreground">مجموع فروش</span>
+              <span className="text-base font-bold"><Money rls={salesTotal14} /></span>
+            </div>
+            {colTotal14 > 0 && salesTotal14 > 0 && (
+              <p className="text-xs text-muted-foreground text-center mt-1" dir="rtl">
+                نسبت وصول به فروش دوره: <b>{formatFaNumber(clampPct((colTotal14 / salesTotal14) * 100))}٪</b>
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="grid lg:grid-cols-2 gap-4">

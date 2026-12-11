@@ -245,6 +245,122 @@ html[data-lg="on"] [stroke="#e7e5e4"]{ stroke:rgba(150,160,210,.35); }
   }
 }
 
+/* ─── §۹ تب‌ها — قرص لغزان کیت (.lg-tabs/.lg-tab/.lg-tabs__pill) روی Tabs shadcn ───
+   کلاس‌های lg-glass/lg-tabs/lg-tab در مارک‌آپ (ui/tabs.tsx) فقط زیر پوستهٔ Liquid اضافه
+   می‌شوند؛ اینجا فقط ناهماهنگی‌های باقی‌ماندهٔ با shadcn (ارتفاع/سایهٔ active/دورهٔ حرکت) صیقل می‌خورد. */
+html[data-lg="on"] [data-slot="tabs-list"]{
+  height:auto;
+  min-height:46px;
+  flex-wrap:wrap;
+}
+/* قرص لغزان — علاوه بر left/width، تغییر ردیف (top/height) هم نرم باشد */
+html[data-lg="on"] .lg-tabs__pill{
+  transition:left .45s var(--lg-slide), width .45s var(--lg-slide), top .3s ease, height .3s ease;
+}
+html[data-lg="on"] [data-slot="tabs-trigger"]{
+  background:none;
+  border:0;
+  box-shadow:none;
+  flex:initial;
+  height:34px;
+  padding:0 18px;
+  border-radius:11px;
+  font-size:14px;
+  color:var(--lg-ink);
+  text-shadow:0 1px 0 rgba(255,255,255,.6);
+}
+html[data-lg="on"] [data-slot="tabs-trigger"][data-state="active"]{
+  background:none;
+  box-shadow:none;
+  color:#fff;
+  font-weight:600;
+  text-shadow:0 1px 2px var(--lg-p-text-shadow);
+}
+
+/* ─── §۱۰ جدول‌ها — بافت .lg-table روی جدول‌های shadcn (فقط CSS، بدون تغییر مارک‌آپ) ─── */
+html[data-lg="on"] [data-slot="table"]{
+  font-size:13.5px;
+  border-collapse:separate;
+  border-spacing:0;
+}
+html[data-lg="on"] [data-slot="table-header"] [data-slot="table-row"]{
+  background:linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.2));
+  box-shadow:0 1px 0 rgba(255,255,255,.8);
+}
+html[data-lg="on"] [data-slot="table-head"]{
+  height:40px;
+  font-size:12px;
+  font-weight:700;
+  color:var(--lg-ink-2);
+  white-space:nowrap;
+}
+html[data-lg="on"] [data-slot="table-cell"]{
+  vertical-align:middle;
+}
+html[data-lg="on"] [data-slot="table-row"]{
+  transition:background .2s;
+}
+html[data-lg="on"] [data-slot="table-row"]:hover{
+  background:rgba(255,255,255,.45);
+}
+
+/* ─── §۱۱ ورودی‌ها / فیلترها / فرم‌ها — جعبهٔ شیشه‌ای .lg-input-box ─── */
+html[data-lg="on"] [data-slot="input"],
+html[data-lg="on"] [data-slot="textarea"],
+html[data-lg="on"] [data-slot="select-trigger"]{
+  background:var(--lg-in-bg);
+  border:1.2px solid #fff;
+  box-shadow:var(--lg-shadow-in);
+  border-radius:var(--lg-r-md);
+}
+html[data-lg="on"] [data-slot="input"]::placeholder,
+html[data-lg="on"] [data-slot="textarea"]::placeholder{
+  color:#6a7298;
+}
+html[data-lg="on"] [data-slot="input"]:focus-visible,
+html[data-lg="on"] [data-slot="textarea"]:focus-visible,
+html[data-lg="on"] [data-slot="select-trigger"]:focus-visible,
+html[data-lg="on"] [data-slot="input"].is-invalid,
+html[data-lg="on"] [data-slot="input"][aria-invalid="true"]{
+  border-color:#fff;
+}
+html[data-lg="on"] [data-slot="input"]:focus-visible,
+html[data-lg="on"] [data-slot="textarea"]:focus-visible,
+html[data-lg="on"] [data-slot="select-trigger"]:focus-visible{
+  box-shadow:inset 0 1.5px 0 #fff, inset 0 -3px 6px rgba(160,168,230,.25), 0 0 0 1px rgba(110,140,240,.7), 0 0 0 4px rgba(120,150,255,.18), 0 4px 10px -4px rgba(110,120,200,.3);
+}
+html[data-lg="on"] [data-slot="input"][aria-invalid="true"]{
+  box-shadow:var(--lg-shadow-in), 0 0 0 1px rgba(224,69,109,.65), 0 0 0 4px rgba(224,69,109,.14);
+}
+html[data-lg="on"] [data-slot="select-trigger"] svg{
+  color:var(--lg-ink);
+}
+/* نوار فیلتر (رديف Select + Input تاریخ در گزارش‌ها) کمی هم‌نفَس‌تر */
+html[data-lg="on"] [data-slot="select-trigger"][aria-haspopup="listbox"]{
+  font-weight:500;
+}
+
+/* ─── §۱۲ نمودار دونات — بازنگاشت رنگ برند به پالت کیت (مکمل §۷) ─── */
+html[data-lg="on"] [fill="#059669"]{ fill:var(--lg-c1); }
+html[data-lg="on"] [fill="#d97706"]{ fill:var(--lg-c2); }
+/* متن Legend و Tooltip ری‌چارتس استایل اینلاین دارد → با !important هم‌خانواده می‌شود */
+html[data-lg="on"] .recharts-legend-item-text{ color:var(--lg-ink-2) !important; }
+html[data-lg="on"] .recharts-default-tooltip{
+  border-radius:12px !important;
+  border:1.2px solid #fff !important;
+  background:rgba(250,251,255,.92) !important;
+  box-shadow:0 8px 18px -8px rgba(85,95,200,.35) !important;
+}
+html[data-lg="on"] .recharts-tooltip-label{ color:var(--lg-ink); }
+
+/* ─── §۱۳ تب‌ها و KPI در موبایل (۳۷۵px) ─── */
+@media (max-width:639px){
+  html[data-lg="on"] [data-slot="tabs-list"]{ min-height:42px; padding:5px; }
+  html[data-lg="on"] [data-slot="tabs-trigger"]{ height:32px; padding:0 12px; font-size:13px; }
+  html[data-lg="on"] .lg-tabs__pill{ border-radius:10px; }
+  /* کارت‌های KPI حلقه‌دار — چیدمان ستونی از کیت (§2.2b) خودش موبایل را هندل می‌کند */
+}
+
 /* احترام به کاهش حرکت — تصاویر صحنه ثابت‌اند و انیمیشنی ندارند؛ فقط محض اطمینان */
 @media (prefers-reduced-motion: reduce){
   html[data-lg="on"] body::before{ opacity:.85; }
