@@ -220,6 +220,7 @@
 ### 5.4 Storefront (فروشگاه محصولات)
 - **File:** `StorefrontView.tsx`، `StoreHero.tsx`، `StoreCompare.tsx`، `StoreOrderCart.tsx`، `StoreShared.tsx`
 - **Classes:** هدر گرادیانتی: `rounded-2xl overflow-hidden bg-gradient-to-l from-emerald-800 via-emerald-600 to-teal-500 text-white shadow-md mb-5` + داخل: `p-5 md:p-6 flex flex-col md:flex-row md:items-center gap-4` — جستجو روی گرادیانت: `bg-white/95 text-stone-800 border-0 pr-9 placeholder:text-stone-400` — هیرو: عنوان `text-lg sm:text-xl md:text-2xl font-black text-white leading-8`، CTA `rounded-full bg-white/95 text-stone-900 text-xs font-bold px-4 py-2 hover:bg-emerald-50`، نقطه‌های اسلایدر `h-1.5 rounded-full transition-all duration-300` — مقایسه قیمت: `max-w-5xl max-h-[92vh] overflow-auto` — سبد خرید: `max-w-2xl max-h-[92vh] overflow-y-auto`
+- **پوستهٔ Liquid (فقط `data-lg="on"`):** بنر پیش‌فرض → `.lg-hero` با `.lg-hero__title` و حباب‌های `.lg-bubble .lg-float` (§5.4 کیت) — فیلتر دسته‌بندی/برند → دو `SelectTrigger.lg-chip` (حالت فعال `.is-active`) با منوی `SelectContent.lg-glass` و گزینه‌های `SelectItem.lg-option`؛ قواعد CSS در `liquid-glass-theme.css` §۱۳ (جایگزین ردیف‌های چیپ سبز قبلی) — چیپ‌های وضعیت داشبورد: `.lg-chips > .lg-chip` + شمارندهٔ `.lg-chip__count`
 
 ### 5.5 VisitorCommissionsView
 - **File:** `src/components/app/VisitorCommissionsView.tsx`
