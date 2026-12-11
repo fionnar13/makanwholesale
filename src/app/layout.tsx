@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import "vazirmatn/Vazirmatn-font-face.css";
 import "./globals.css";
+// تم Liquid Glass مستقیماً ایمپورت می‌شود — @import داخل globals.css در Next.js 16 (Turbopack)
+// در بیلد تولیدی لود نمی‌شد و سایت بدون استایل بالا می‌آمد
+import "./liquid-glass.css";
+import "./liquid-glass-theme.css";
 import { Toaster } from "sonner";
 import { db } from "@/lib/db";
 
