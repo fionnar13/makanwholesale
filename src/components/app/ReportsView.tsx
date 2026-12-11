@@ -73,7 +73,7 @@ export default function ReportsView() {
 }
 
 function SalesReport({ qs, groupBy }: { qs: string; groupBy: string }) {
-  const { data, loading, error } = useApiData<SalesDay[] | SalesProduct[] | SalesCustomer[] | SalesVisitor[] | SalesTerritory[]>(qs)
+  const { data, loading, error } = useApiData<SalesDay[] | SalesProduct[] | SalesCustomer[] | SalesVisitor[] | SalesTerritory[]>(`/api/reports?${qs}`)
 
   if (loading) return <Spinner />
   if (error) return <p className="text-sm text-rose-600 py-6 text-center">{error}</p>

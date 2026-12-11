@@ -440,3 +440,29 @@
   .lg-page-title{font-size:21px}
   .lg-panel{padding:14px}
 }
+
+/* ───────────── §2.2b  StatCard با نمودار دایره‌ای (Ring) ─────────────
+   همگام‌سازی با آخرین نسخهٔ طرح کارفرما (liquid-glass (1).css) */
+.lg-stat--ring{display:flex;align-items:center;gap:14px}
+.lg-stat--ring .lg-stat__text{flex:1;min-width:0}
+.lg-ring{position:relative;flex:none;width:74px;height:74px;border-radius:50%;
+  background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.9),rgba(228,232,252,.6) 70%);
+  box-shadow:inset 0 0 0 1.5px #fff,inset 0 -4px 8px rgba(150,160,230,.3),0 0 0 1px rgba(160,168,220,.45),0 8px 16px -8px rgba(100,110,200,.45)}
+.lg-ring svg{position:absolute;inset:5px;width:calc(100% - 10px);height:calc(100% - 10px);transform:rotate(-90deg);overflow:visible}
+.lg-ring__track{fill:none;stroke:rgba(165,172,220,.28);stroke-width:7}
+.lg-ring__glow{fill:none;stroke:var(--tone);stroke-width:9;stroke-linecap:round;opacity:.35;filter:blur(3px)}
+.lg-ring__bar{fill:none;stroke:var(--tone);stroke-width:7;stroke-linecap:round}
+.lg-ring__shine{fill:none;stroke:rgba(255,255,255,.75);stroke-width:2;stroke-linecap:round;transform:translate(-1px,0)}
+.lg-ring__glow,.lg-ring__bar,.lg-ring__shine{stroke-dasharray:0 100;transition:stroke-dasharray 1.4s cubic-bezier(.3,1.2,.4,1)}
+.lg-ring.is-ready .lg-ring__glow,.lg-ring.is-ready .lg-ring__bar,.lg-ring.is-ready .lg-ring__shine{stroke-dasharray:var(--p) 100}
+.lg-ring__val{position:absolute;inset:16px;display:grid;place-items:center;border-radius:50%;font-size:13px;font-weight:800;color:var(--lg-ink);
+  background:radial-gradient(circle at 40% 30%,#fff,rgba(240,242,255,.85) 60%,rgba(222,226,250,.9));
+  box-shadow:inset 0 -2px 4px rgba(150,160,230,.35),0 0 0 1px rgba(255,255,255,.9),0 2px 5px rgba(100,110,200,.25)}
+.lg-ring__cap{display:block;margin-top:6px;font-size:11px;color:var(--lg-ink-3)}
+.lg-ring__cap b{color:color-mix(in oklab,var(--tone) 70%,#141836);font-weight:700}
+@media (max-width:639px){
+  .lg-stat--ring{flex-direction:column-reverse;align-items:stretch;gap:10px}
+  .lg-stat--ring .lg-ring{align-self:flex-start;width:64px;height:64px}
+  .lg-stat--ring .lg-ring__val{inset:14px;font-size:12px}
+}
+@media (prefers-reduced-motion:reduce){.lg-ring__glow,.lg-ring__bar,.lg-ring__shine{transition:none}}

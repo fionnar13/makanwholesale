@@ -1,0 +1,6 @@
+const { PrismaClient } = require('@prisma/client')
+const p = new PrismaClient()
+p.user.count()
+  .then(c => { console.log('users:', c); return p.order.count() })
+  .then(c => { console.log('orders:', c); return p.$disconnect() })
+  .catch(e => { console.log('DB ERR:', e.message.slice(0, 200)); process.exit(1) })

@@ -1,6 +1,8 @@
 'use client'
 // کیت مشترک فرانت‌اند — کلاینت API، هوک داده، قالب‌بندی و اجزای پایه UI
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import type { CSSProperties } from 'react'
+import { useLgSkin } from '@/hooks/use-lg-skin'
 import { AlertTriangle, Inbox, Loader2 } from 'lucide-react'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
@@ -301,23 +303,92 @@ export function PageHeader({ title, desc, actions }: { title: string; desc?: str
   )
 }
 
-export function StatCard({ label, value, hint, tone = 'default' }: {
+type StatTone = 'default' | 'neutral' | 'good' | 'warn' | 'bad'
+
+/** حلقهٔ درصد شیشه‌ای (.lg-ring کیت Liquid Glass) — فقط زیر پوستهٔ Liquid رندر می‌شود */
+export function Ring({ pct, tone = 'neutral' }: { pct: number; tone?: StatTone }) {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    // یک فریم صبر تا transition شمارش دور حلقه از ۰ به pct اجرا شود
+    const id = requestAnimationFrame(() => setReady(true))
+    return () => cancelAnimationFrame(id)
+  }, [])
+  const p = Math.max(0, Math.min(100, Math.round(pct)))
+  const toneVar = {
+    default: '#a3abd0',
+    neutral: '#a3abd0',
+    good: '#10b981',
+    warn: '#f59e0b',
+    bad: '#f0447a',
+  }[tone]
+  return (
+    <div
+      className={`lg-ring${ready ? ' is-ready' : ''}`}
+      style={{ '--p': p, '--tone': toneVar } as CSSProperties}
+    >
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <circle className="lg-ring__track" cx="32" cy="32" r="28" />
+        <circle className="lg-ring__glow" cx="32" cy="32" r="28" pathLength={100} />
+        <circle className="lg-ring__bar" cx="32" cy="32" r="28" pathLength={100} />
+        <circle className="lg-ring__shine" cx="32" cy="32" r="28" pathLength={100} />
+      </svg>
+      <span className="lg-ring__val">{formatFaNumber(p)}٪</span>
+    </div>
+  )
+}
+
+/**
+ * کارت شاخص (KPI):
+ * • پوستهٔ کلاسیک: همان کارت قبلی با نوار رنگی بالایی — دست‌نخورده.
+ * • پوستهٔ Liquid Glass: ساختار دقیق کیت کارفرما (.lg-stat + نوار مایع .lg-stat__bar)،
+ *   و اگر pct (درصد واقعی) پاس داده شود، حالت .lg-stat--ring با حلقهٔ .lg-ring.
+ */
+export function StatCard({ label, value, hint, tone = 'default', pct, ringCap }: {
   label: string
   value: ReactNode
   hint?: ReactNode
-  tone?: 'default' | 'good' | 'warn' | 'bad'
+  tone?: StatTone
+  /** درصد واقعی ۰-۱۰۰ برای حلقهٔ شیشه‌ای — فقط با عدد محاسبه‌شده از داده پر شود */
+  pct?: number
+  /** توضیح کوتاه حلقه (مثل «وصول نسبت به فروش امروز») */
+  ringCap?: ReactNode
 }) {
+  const lgOn = useLgSkin()
   const toneClass = {
     default: 'border-t-stone-300',
+    neutral: 'border-t-stone-300',
     good: 'border-t-emerald-500',
     warn: 'border-t-amber-500',
     bad: 'border-t-rose-500',
   }[tone]
+
+  if (!lgOn) {
+    return (
+      <div className={`rounded-xl border border-t-4 ${toneClass} bg-card p-4 shadow-sm`}>
+        <div className="text-xs text-muted-foreground">{label}</div>
+        <div className="text-lg font-bold mt-1.5">{value}</div>
+        {hint && <div className="text-xs text-muted-foreground mt-1">{hint}</div>}
+      </div>
+    )
+  }
+
+  const dataTone: StatTone = tone === 'default' ? 'neutral' : tone
+  const hasRing = typeof pct === 'number'
   return (
-    <div className={`rounded-xl border border-t-4 ${toneClass} bg-card p-4 shadow-sm`}>
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="text-lg font-bold mt-1.5">{value}</div>
-      {hint && <div className="text-xs text-muted-foreground mt-1">{hint}</div>}
+    <div
+      className={`lg-glass lg-stat${hasRing ? ' lg-stat--ring' : ''}`}
+      data-tone={dataTone}
+    >
+      <span className="lg-stat__bar" aria-hidden="true" />
+      <div className={hasRing ? 'lg-stat__text' : undefined} style={hasRing ? undefined : { minWidth: 0 }}>
+        <div className="lg-stat__label"><span className="lg-stat__orb" />{label}</div>
+        <div className="lg-stat__value">{value}</div>
+        {hint && <div className="lg-stat__hint">{hint}</div>}
+        {hasRing && ringCap && (
+          <span className="lg-ring__cap"><b>{formatFaNumber(Math.round(pct!))}٪</b> {ringCap}</span>
+        )}
+      </div>
+      {hasRing && <Ring pct={pct!} tone={dataTone} />}
     </div>
   )
 }
