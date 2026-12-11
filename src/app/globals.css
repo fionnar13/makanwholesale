@@ -1,9 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-/* تم «Makan × Tunely» — توکن‌های طراحی بازطراحی صفحه ورود (فاز ۰) */
-@import "../styles/themes/makan-tunely.css";
-/* تم «ورود بنکداری» — پورت دقیق bonakdari-auth.html (طرح دو ستونه، بدون شیشه) */
-@import "../styles/themes/bonakdari-auth.css";
+/* Liquid Glass (طرح کارفرما) — در کنار استایل موجود؛ بدون data-lg="on" هیچ اثری ندارد */
+@import "./liquid-glass.css";
+@import "./liquid-glass-theme.css";
 
 @custom-variant dark (&:is(.dark *));
 

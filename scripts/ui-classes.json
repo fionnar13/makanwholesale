@@ -1,0 +1,966 @@
+[
+ {
+  "file": "AdminDataView.tsx",
+  "lines": 1968,
+  "n_class_attrs": 257,
+  "structural": [
+   "h-4 w-4 ml-1",
+   "flex-wrap h-auto",
+   "h-3.5 w-3.5",
+   "text-sm text-rose-600 py-6 text-center",
+   "grid gap-3 sm:grid-cols-2 lg:grid-cols-3",
+   "h-24 rounded-xl bg-stone-100 animate-pulse",
+   "rounded-xl border bg-card p-4 text-right shadow-sm transition-colors ${t.view ?",
+   "flex items-center justify-between gap-2",
+   "text-sm font-medium",
+   "h-4 w-4 text-emerald-600 shrink-0",
+   "text-2xl font-black mt-2",
+   "flex justify-end mb-3",
+   "flex gap-1 justify-end",
+   "max-w-sm"
+  ],
+  "first": [
+   "h-4 w-4 ml-1",
+   "flex-wrap h-auto",
+   "h-3.5 w-3.5",
+   "text-sm text-rose-600 py-6 text-center"
+  ]
+ },
+ {
+  "file": "App.tsx",
+  "lines": 600,
+  "n_class_attrs": 64,
+  "structural": [
+   "h-10 w-10 rounded-full border-4 border-emerald-600 border-t-transparent animate-spin",
+   "h-dvh overflow-hidden flex flex-col bg-stone-100",
+   "sticky top-0 z-40 h-14 bg-sidebar text-sidebar-foreground shadow-sm flex items-center gap-3 px-3 md:px-5",
+   "bg-sidebar text-sidebar-foreground border-sidebar-border p-0 w-72 flex flex-col overflow-hidden scrollbar-none",
+   "px-4 pt-5 text-lg font-bold",
+   "flex items-center gap-2 text-base font-bold",
+   "h-8 w-8 rounded-lg object-cover",
+   "grid place-items-center h-8 w-8 rounded-lg bg-primary text-primary-foreground text-sm font-black",
+   "flex items-center gap-2 rounded-lg bg-sidebar-accent px-3 h-9 text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground",
+   "w-96 p-0",
+   "flex items-center justify-between px-4 py-3 border-b",
+   "font-bold text-sm",
+   "text-xs text-emerald-700 hover:underline",
+   "text-sm text-muted-foreground text-center py-8"
+  ],
+  "first": [
+   "min-h-screen flex items-center justify-center bg-stone-50",
+   "h-10 w-10 rounded-full border-4 border-emerald-600 border-t-transparent animate-spin",
+   "h-dvh overflow-hidden flex flex-col bg-stone-100",
+   "sticky top-0 z-40 h-14 bg-sidebar text-sidebar-foreground shadow-sm flex items-center gap-3 px-3 md:px-5"
+  ]
+ },
+ {
+  "file": "AuditView.tsx",
+  "lines": 69,
+  "n_class_attrs": 7,
+  "structural": [
+   "text-sm underline",
+   "text-sm text-rose-600 py-6 text-center",
+   "font-mono text-[11px]",
+   "border-transparent ${r.result ==="
+  ],
+  "first": [
+   "text-sm underline",
+   "text-sm text-rose-600 py-6 text-center",
+   "font-mono text-[11px]",
+   "text-muted-foreground"
+  ]
+ },
+ {
+  "file": "CatalogView.tsx",
+  "lines": 396,
+  "n_class_attrs": 38,
+  "structural": [
+   "h-4 w-4 ml-1",
+   "mb-3 max-w-64",
+   "text-sm text-rose-600 py-6 text-center",
+   "text-xs text-muted-foreground",
+   "text-sm font-medium",
+   "text-xs font-bold text-emerald-700",
+   "flex flex-wrap gap-1",
+   "text-sm font-bold ${p.availableBase < p.reorderPointBase ?",
+   "flex gap-1",
+   "h-3.5 w-3.5 ml-1",
+   "max-w-2xl max-h-[92vh] overflow-y-auto",
+   "grid sm:grid-cols-2 gap-3",
+   "px-3 py-2 text-[11px] text-muted-foreground",
+   "text-xs font-bold text-muted-foreground mb-2"
+  ],
+  "first": [
+   "h-4 w-4 ml-1",
+   "mb-3 max-w-64",
+   "text-sm text-rose-600 py-6 text-center",
+   "block h-12 w-12 rounded-lg overflow-hidden border bg-stone-50 cursor-zoom-in"
+  ]
+ },
+ {
+  "file": "CommissionRulesView.tsx",
+  "lines": 229,
+  "n_class_attrs": 47,
+  "structural": [
+   "flex justify-end mb-3",
+   "h-4 w-4 ml-1",
+   "rounded-lg border overflow-x-auto",
+   "w-full text-sm",
+   "bg-muted/50 text-xs text-muted-foreground",
+   "p-2 text-right",
+   "border-t ${r.isActive ?",
+   "p-2 text-xs",
+   "p-2 font-bold",
+   "flex gap-1",
+   "h-3.5 w-3.5",
+   "h-7 text-rose-600",
+   "max-w-lg",
+   "grid grid-cols-2 gap-3"
+  ],
+  "first": [
+   "flex justify-end mb-3",
+   "h-4 w-4 ml-1",
+   "rounded-lg border overflow-x-auto",
+   "w-full text-sm"
+  ]
+ },
+ {
+  "file": "CommissionsView.tsx",
+  "lines": 219,
+  "n_class_attrs": 54,
+  "structural": [
+   "grid grid-cols-2 md:grid-cols-4 gap-2 mb-3",
+   "flex flex-wrap items-end gap-2 mb-3",
+   "h-8 text-xs w-36",
+   "h-3.5 w-3.5 ml-1",
+   "text-sm font-bold mb-2",
+   "rounded-lg border overflow-x-auto mb-5",
+   "w-full text-sm",
+   "bg-muted/50 text-xs text-muted-foreground",
+   "p-2 text-right",
+   "border-t",
+   "p-2 text-xs font-medium",
+   "p-2 text-xs",
+   "p-2 font-bold",
+   "p-2 text-emerald-700"
+  ],
+  "first": [
+   "grid grid-cols-2 md:grid-cols-4 gap-2 mb-3",
+   "flex flex-wrap items-end gap-2 mb-3",
+   "text-[11px] text-muted-foreground block mb-1",
+   "h-8 text-xs w-36"
+  ]
+ },
+ {
+  "file": "CostAnalysisDialog.tsx",
+  "lines": 110,
+  "n_class_attrs": 18,
+  "structural": [
+   "max-w-2xl",
+   "flex items-center gap-2",
+   "text-xs text-muted-foreground",
+   "h-8 text-xs w-28",
+   "grid grid-cols-2 md:grid-cols-4 gap-2 mb-3",
+   "grid grid-cols-3 gap-2 mb-3",
+   "text-xs mb-2",
+   "rounded-lg border overflow-x-auto max-h-48",
+   "w-full text-xs",
+   "bg-muted/50 text-muted-foreground",
+   "p-2 text-right",
+   "border-t",
+   "flex justify-end",
+   "rounded-lg border p-2 ${highlight ?"
+  ],
+  "first": [
+   "max-w-2xl",
+   "flex items-center gap-2",
+   "text-xs text-muted-foreground",
+   "h-8 text-xs w-28"
+  ]
+ },
+ {
+  "file": "CustomersView.tsx",
+  "lines": 307,
+  "n_class_attrs": 50,
+  "structural": [
+   "h-4 w-4 ml-1",
+   "mb-3 max-w-64",
+   "text-sm text-rose-600 py-6 text-center",
+   "font-mono text-xs",
+   "flex items-center gap-2",
+   "h-4 w-4 text-stone-400",
+   "text-sm font-medium",
+   "text-sm font-bold ${c.balanceRls > 0 ?",
+   "max-w-xl max-h-[92vh] overflow-y-auto",
+   "grid sm:grid-cols-2 gap-3",
+   "grid grid-cols-2 gap-2",
+   "flex justify-end gap-2 pt-2",
+   "max-w-2xl max-h-[92vh] overflow-y-auto",
+   "text-sm text-center py-8 text-muted-foreground"
+  ],
+  "first": [
+   "h-4 w-4 ml-1",
+   "mb-3 max-w-64",
+   "text-sm text-rose-600 py-6 text-center",
+   "font-mono text-xs"
+  ]
+ },
+ {
+  "file": "DashboardView.tsx",
+  "lines": 188,
+  "n_class_attrs": 36,
+  "structural": [
+   "text-sm text-rose-600",
+   "text-sm underline mt-2",
+   "grid gap-6",
+   "grid grid-cols-2 md:grid-cols-4 gap-3",
+   "rounded-xl border bg-card p-4",
+   "text-sm font-bold mb-3",
+   "flex flex-wrap gap-2",
+   "flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 bg-stone-50",
+   "text-sm font-bold",
+   "text-xs text-emerald-700 hover:underline mt-3",
+   "grid lg:grid-cols-2 gap-4",
+   "rounded-xl border bg-card overflow-hidden",
+   "flex items-center gap-2 px-4 py-3 border-b",
+   "h-4 w-4 text-amber-500"
+  ],
+  "first": [
+   "text-center py-10",
+   "text-sm text-rose-600",
+   "text-sm underline mt-2",
+   "grid gap-6"
+  ]
+ },
+ {
+  "file": "DeliveriesView.tsx",
+  "lines": 570,
+  "n_class_attrs": 55,
+  "structural": [
+   "h-4 w-4 ml-1",
+   "h-11 max-w-md grid grid-cols-2",
+   "text-xs gap-1.5",
+   "rounded-full bg-orange-100 text-orange-800 px-1.5 text-[10px] font-bold",
+   "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 mb-5",
+   "rounded-xl border p-3",
+   "text-xl font-bold mt-1",
+   "font-mono text-xs",
+   "text-xs font-bold text-emerald-700",
+   "text-xs text-muted-foreground",
+   "flex gap-1.5",
+   "h-9 text-rose-600 hover:text-rose-700 border-rose-200 hover:bg-rose-50",
+   "h-3.5 w-3.5 ml-1",
+   "h-9 text-violet-700 hover:text-violet-800 border-violet-200 hover:bg-violet-50"
+  ],
+  "first": [
+   "h-4 w-4 ml-1",
+   "h-11 max-w-md grid grid-cols-2",
+   "text-xs gap-1.5",
+   "rounded-full bg-orange-100 text-orange-800 px-1.5 text-[10px] font-bold"
+  ]
+ },
+ {
+  "file": "DriverApp.tsx",
+  "lines": 675,
+  "n_class_attrs": 99,
+  "structural": [
+   "mx-auto max-w-md pb-8",
+   "text-xs underline text-muted-foreground",
+   "w-full grid grid-cols-2 h-11",
+   "text-xs gap-1.5",
+   "h-3.5 w-3.5",
+   "grid gap-3",
+   "flex items-center justify-between gap-2",
+   "flex gap-1.5",
+   "h-9 px-2.5 rounded-lg text-xs text-muted-foreground flex items-center gap-1 hover:bg-stone-100",
+   "text-sm text-center py-6 text-muted-foreground",
+   "rounded-xl border bg-card p-3.5",
+   "flex items-start justify-between gap-2",
+   "text-sm font-bold flex items-center gap-1.5",
+   "h-4 w-4 text-emerald-600 shrink-0"
+  ],
+  "first": [
+   "mx-auto max-w-md pb-8",
+   "text-xs underline text-muted-foreground",
+   "w-full grid grid-cols-2 h-11",
+   "text-xs gap-1.5"
+  ]
+ },
+ {
+  "file": "ExpensesView.tsx",
+  "lines": 271,
+  "n_class_attrs": 55,
+  "structural": [
+   "grid grid-cols-2 gap-2 mb-3",
+   "flex flex-wrap items-end gap-2 mb-3",
+   "h-8 text-xs w-36",
+   "h-3.5 w-3.5 ml-1",
+   "text-sm font-bold mb-2",
+   "rounded-lg border overflow-x-auto mb-5",
+   "w-full text-sm",
+   "bg-muted/50 text-xs text-muted-foreground",
+   "p-2 text-right",
+   "border-t",
+   "p-2 text-xs",
+   "p-2 font-bold",
+   "flex gap-1",
+   "h-3.5 w-3.5"
+  ],
+  "first": [
+   "grid grid-cols-2 gap-2 mb-3",
+   "flex flex-wrap items-end gap-2 mb-3",
+   "text-[11px] text-muted-foreground block mb-1",
+   "h-8 text-xs w-36"
+  ]
+ },
+ {
+  "file": "FinanceView.tsx",
+  "lines": 334,
+  "n_class_attrs": 39,
+  "structural": [
+   "h-4 w-4 ml-1",
+   "grid grid-cols-2 md:grid-cols-4 gap-3",
+   "grid gap-4",
+   "rounded-xl border border-rose-200 bg-rose-50 overflow-hidden",
+   "px-4 py-2.5 text-sm font-bold text-rose-800 border-b border-rose-200",
+   "bg-rose-100/50",
+   "text-xs text-muted-foreground",
+   "text-sm font-bold text-rose-700",
+   "rounded-xl border overflow-hidden",
+   "px-4 py-2.5 text-sm font-bold border-b bg-stone-50",
+   "text-sm font-bold",
+   "mb-3 max-w-72",
+   "grid sm:grid-cols-3 gap-2 mb-3",
+   "text-sm font-bold ${e.amountRls > 0 ?"
+  ],
+  "first": [
+   "h-4 w-4 ml-1",
+   "grid grid-cols-2 md:grid-cols-4 gap-3",
+   "grid gap-4",
+   "rounded-xl border border-rose-200 bg-rose-50 overflow-hidden"
+  ]
+ },
+ {
+  "file": "ImageLightbox.tsx",
+  "lines": 177,
+  "n_class_attrs": 7,
+  "structural": [
+   "fixed inset-0 z-[70] bg-black/92 outline-none"
+  ],
+  "first": [
+   "fixed inset-0 z-[70] bg-black/92 outline-none",
+   "absolute top-3 left-3 z-20 grid place-items-center h-10 w-10 rounded-full bg-white/15 text-white hover:bg-white/30 transition-colors",
+   "absolute top-5 right-4 z-20 rounded-full bg-white/15 text-white text-xs font-bold px-3 py-1.5",
+   "absolute inset-0 flex items-center justify-center p-4 sm:p-8 touch-pan-y"
+  ]
+ },
+ {
+  "file": "IntegrationsView.tsx",
+  "lines": 1142,
+  "n_class_attrs": 177,
+  "structural": [
+   "gap-1 bg-emerald-100 text-emerald-800 hover:bg-emerald-100",
+   "gap-1 text-stone-500",
+   "rounded-lg border bg-stone-50/60 text-sm",
+   "h-3.5 w-3.5 text-sky-600",
+   "px-3 pb-3 pt-1 text-[12px] leading-6 text-stone-600 space-y-1.5",
+   "flex items-start gap-2 rounded-lg border px-3 py-2 text-xs",
+   "mt-1 h-2 w-2 shrink-0 rounded-full",
+   "h-4 w-4 ml-1",
+   "grid gap-3 sm:grid-cols-2 lg:grid-cols-5 mb-5",
+   "flex-wrap h-auto",
+   "h-3.5 w-3.5",
+   "flex items-center justify-between gap-2",
+   "flex items-center gap-2 text-sm font-medium",
+   "h-4 w-4 text-emerald-600"
+  ],
+  "first": [
+   "gap-1 bg-emerald-100 text-emerald-800 hover:bg-emerald-100",
+   "gap-1 text-stone-500",
+   "rounded-lg border bg-stone-50/60 text-sm",
+   "cursor-pointer select-none flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-stone-600"
+  ]
+ },
+ {
+  "file": "InventoryView.tsx",
+  "lines": 429,
+  "n_class_attrs": 40,
+  "structural": [
+   "h-4 w-4 ml-1",
+   "text-sm text-rose-600 py-6 text-center",
+   "mb-3 max-w-56",
+   "text-sm text-amber-700",
+   "text-sm font-black ${b.belowReorder ?",
+   "text-xs text-muted-foreground",
+   "border-transparent bg-rose-100 text-rose-800",
+   "mb-3 flex flex-wrap gap-2 max-w-96",
+   "font-mono text-[11px]",
+   "text-sm font-bold",
+   "text-sm font-bold ${r.physDelta > 0 ?",
+   "text-sm font-bold ${r.reservedDelta > 0 ?",
+   "text-xs text-muted-foreground line-clamp-1",
+   "max-w-lg"
+  ],
+  "first": [
+   "h-4 w-4 ml-1",
+   "text-sm text-rose-600 py-6 text-center",
+   "mb-3 max-w-56",
+   "text-[11px] text-muted-foreground"
+  ]
+ },
+ {
+  "file": "Login.tsx",
+  "lines": 344,
+  "n_class_attrs": 40,
+  "structural": [
+   "h-dvh overflow-hidden flex bg-stone-100",
+   "flex items-center gap-3",
+   "h-12 w-12 rounded-xl object-cover",
+   "grid place-items-center h-12 w-12 rounded-xl bg-primary text-primary-foreground text-2xl font-black",
+   "text-2xl font-black",
+   "text-sm mt-0.5 ${sideLight ?",
+   "grid gap-3 text-sm ${sideLight ?",
+   "flex items-start gap-2.5",
+   "mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full ${sideLight ?",
+   "text-xs ${sideLight ?",
+   "h-11 w-11 mx-auto rounded-xl object-cover",
+   "grid place-items-center h-11 w-11 mx-auto rounded-xl bg-primary text-primary-foreground text-xl font-black",
+   "text-lg font-bold",
+   "text-xs mt-1 ${formLight ?"
+  ],
+  "first": [
+   "absolute inset-0 h-full w-full object-cover",
+   "h-dvh overflow-hidden flex bg-stone-100",
+   "absolute inset-0",
+   "absolute inset-0 overflow-y-auto scrollbar-none"
+  ]
+ },
+ {
+  "file": "MessagesView.tsx",
+  "lines": 118,
+  "n_class_attrs": 19,
+  "structural": [
+   "grid md:grid-cols-[280px_1fr] gap-4 h-[calc(100vh-260px)] min-h-96",
+   "rounded-xl border bg-card overflow-hidden flex flex-col",
+   "px-4 py-2.5 text-sm font-bold border-b bg-stone-50",
+   "w-full text-right px-4 py-3 border-b hover:bg-stone-50 ${withUserId === c.id ?",
+   "flex items-center justify-between",
+   "text-sm font-medium",
+   "border-transparent bg-rose-500 text-white text-[10px]",
+   "text-xs text-muted-foreground text-center py-8",
+   "rounded-xl border bg-card flex flex-col overflow-hidden",
+   "flex-1 p-4",
+   "grid gap-2",
+   "flex ${mine ?",
+   "max-w-[75%] rounded-2xl px-3.5 py-2 text-sm ${mine ?",
+   "border-t p-3 flex gap-2"
+  ],
+  "first": [
+   "grid md:grid-cols-[280px_1fr] gap-4 h-[calc(100vh-260px)] min-h-96",
+   "rounded-xl border bg-card overflow-hidden flex flex-col",
+   "px-4 py-2.5 text-sm font-bold border-b bg-stone-50",
+   "w-full text-right px-4 py-3 border-b hover:bg-stone-50 ${withUserId === c.id ?"
+  ]
+ },
+ {
+  "file": "OrderCreateDialog.tsx",
+  "lines": 307,
+  "n_class_attrs": 31,
+  "structural": [
+   "max-w-3xl max-h-[92vh] overflow-y-auto",
+   "flex items-center justify-center py-10 text-sm text-muted-foreground",
+   "h-4 w-4 animate-spin ml-2",
+   "grid gap-4",
+   "grid sm:grid-cols-2 gap-3",
+   "rounded-lg bg-stone-50 border px-3 py-2 text-xs text-muted-foreground flex flex-wrap gap-x-4 gap-y-1",
+   "rounded-xl border p-3 grid gap-3",
+   "grid sm:grid-cols-4 gap-2 items-end",
+   "h-4 w-4 ml-1",
+   "rounded-lg bg-emerald-50 border border-emerald-100 px-3 py-2 text-xs flex flex-wrap items-center gap-x-4 gap-y-1",
+   "flex items-center gap-1",
+   "h-3 w-3 animate-spin",
+   "font-bold text-emerald-800",
+   "rounded-xl border overflow-hidden"
+  ],
+  "first": [
+   "max-w-3xl max-h-[92vh] overflow-y-auto",
+   "flex items-center justify-center py-10 text-sm text-muted-foreground",
+   "h-4 w-4 animate-spin ml-2",
+   "grid gap-4"
+  ]
+ },
+ {
+  "file": "OrdersView.tsx",
+  "lines": 365,
+  "n_class_attrs": 49,
+  "structural": [
+   "h-4 w-4 ml-1",
+   "mb-3 max-w-56",
+   "text-sm text-rose-600 py-6 text-center",
+   "font-mono text-xs hover:underline",
+   "text-sm font-bold",
+   "text-xs text-muted-foreground",
+   "grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-3",
+   "rounded-xl border p-2",
+   "text-xs font-bold px-1 pb-2 flex items-center justify-between",
+   "grid gap-2 max-h-96 overflow-y-auto",
+   "flex items-center justify-between",
+   "font-mono text-[10px] text-muted-foreground",
+   "text-xs font-medium mt-1 truncate",
+   "font-bold text-emerald-700"
+  ],
+  "first": [
+   "h-4 w-4 ml-1",
+   "mb-3 max-w-56",
+   "text-sm text-rose-600 py-6 text-center",
+   "font-mono text-xs hover:underline"
+  ]
+ },
+ {
+  "file": "PartnerCommissionsSection.tsx",
+  "lines": 86,
+  "n_class_attrs": 18,
+  "structural": [
+   "mt-6 border-t pt-4",
+   "flex flex-wrap items-center justify-between gap-2 mb-3",
+   "text-base font-bold",
+   "flex flex-wrap items-end gap-2",
+   "h-8 text-xs w-36",
+   "h-3.5 w-3.5 ml-1",
+   "grid grid-cols-3 gap-2 mb-2",
+   "rounded-lg border overflow-x-auto",
+   "w-full text-sm",
+   "bg-muted/50 text-xs text-muted-foreground",
+   "p-2 text-right",
+   "border-t",
+   "p-2 text-xs font-medium",
+   "p-2 text-xs"
+  ],
+  "first": [
+   "mt-6 border-t pt-4",
+   "flex flex-wrap items-center justify-between gap-2 mb-3",
+   "text-base font-bold",
+   "flex flex-wrap items-end gap-2"
+  ]
+ },
+ {
+  "file": "PartnerDashboard.tsx",
+  "lines": 22,
+  "n_class_attrs": 0,
+  "structural": [],
+  "first": []
+ },
+ {
+  "file": "PartnerReportPanel.tsx",
+  "lines": 467,
+  "n_class_attrs": 53,
+  "structural": [
+   "flex flex-wrap items-center gap-2 mb-4",
+   "w-36 h-9 text-xs",
+   "w-40 h-9 text-xs",
+   "h-3.5 w-3.5 ml-1 ${loading ?",
+   "h-3.5 w-3.5 ml-1",
+   "h-9 border-emerald-200 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-900",
+   "h-3.5 w-3.5 ml-1 ${busy ===",
+   "flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground mb-3",
+   "font-bold text-foreground",
+   "flex-wrap h-auto",
+   "grid gap-3 sm:grid-cols-2 lg:grid-cols-3",
+   "text-sm font-medium",
+   "text-sm text-amber-700",
+   "text-sm font-black ${x.availableBase <= 0 ?"
+  ],
+  "first": [
+   "flex flex-wrap items-center gap-2 mb-4",
+   "w-36 h-9 text-xs",
+   "w-40 h-9 text-xs",
+   "h-3.5 w-3.5 ml-1 ${loading ?"
+  ]
+ },
+ {
+  "file": "PartnerReportView.tsx",
+  "lines": 705,
+  "n_class_attrs": 74,
+  "structural": [
+   "text-lg font-bold",
+   "text-xs text-muted-foreground mt-1",
+   "flex flex-wrap items-center gap-2 mb-3",
+   "pr-8 h-9 text-sm",
+   "h-3.5 w-3.5 ml-1",
+   "h-4 w-4 ml-1",
+   "text-sm font-medium",
+   "text-xs text-muted-foreground",
+   "flex items-center gap-2",
+   "border-transparent text-[10px] ${p.isActive ?",
+   "flex gap-1 justify-end",
+   "h-3.5 w-3.5",
+   "bg-rose-600 hover:bg-rose-700",
+   "grid gap-3"
+  ],
+  "first": [
+   "text-lg font-bold",
+   "text-xs text-muted-foreground mt-1",
+   "flex flex-wrap items-center gap-2 mb-3",
+   "relative flex-1 min-w-52 max-w-sm"
+  ]
+ },
+ {
+  "file": "ProfileAvatarDialog.tsx",
+  "lines": 116,
+  "n_class_attrs": 7,
+  "structural": [
+   "max-w-sm",
+   "grid justify-items-center gap-4 py-1",
+   "flex flex-wrap justify-center gap-2",
+   "h-4 w-4 ml-1"
+  ],
+  "first": [
+   "max-w-sm",
+   "grid justify-items-center gap-4 py-1",
+   "flex flex-wrap justify-center gap-2",
+   "h-4 w-4 ml-1"
+  ]
+ },
+ {
+  "file": "ReportsView.tsx",
+  "lines": 241,
+  "n_class_attrs": 29,
+  "structural": [
+   "flex flex-wrap gap-2 mb-4",
+   "text-sm text-rose-600 py-6 text-center",
+   "grid gap-4",
+   "text-sm text-muted-foreground text-center py-6",
+   "rounded-xl border bg-card p-4",
+   "text-sm font-bold",
+   "rounded-xl border overflow-hidden",
+   "px-4 py-2.5 text-sm font-bold border-b bg-stone-50",
+   "p-3 grid gap-1.5 text-xs max-h-40 overflow-y-auto",
+   "flex justify-between rounded-lg bg-rose-50 border border-rose-100 px-2.5 py-1.5",
+   "flex justify-between rounded-lg bg-amber-50 border border-amber-100 px-2.5 py-1.5",
+   "text-sm text-amber-700",
+   "text-sm font-black ${b.belowReorder ?",
+   "text-sm font-bold ${r.balanceRls > 0 ?"
+  ],
+  "first": [
+   "flex flex-wrap gap-2 mb-4",
+   "text-sm text-rose-600 py-6 text-center",
+   "grid gap-4",
+   "text-sm text-muted-foreground text-center py-6"
+  ]
+ },
+ {
+  "file": "ReturnsView.tsx",
+  "lines": 239,
+  "n_class_attrs": 21,
+  "structural": [
+   "h-4 w-4 ml-1",
+   "text-sm text-rose-600 py-6 text-center",
+   "font-mono text-xs",
+   "text-xs text-muted-foreground line-clamp-1",
+   "border-transparent bg-emerald-100 text-emerald-800",
+   "text-xs text-muted-foreground",
+   "max-w-xl max-h-[92vh] overflow-y-auto",
+   "grid gap-3",
+   "rounded-xl border overflow-hidden",
+   "bg-stone-50",
+   "flex justify-end gap-2",
+   "font-mono text-sm"
+  ],
+  "first": [
+   "h-4 w-4 ml-1",
+   "text-sm text-rose-600 py-6 text-center",
+   "font-mono text-xs",
+   "text-xs text-muted-foreground line-clamp-1"
+  ]
+ },
+ {
+  "file": "StoreCompare.tsx",
+  "lines": 175,
+  "n_class_attrs": 25,
+  "structural": [
+   "font-mono text-[11px]",
+   "flex items-center gap-1.5 text-xs",
+   "h-2 w-2 rounded-full",
+   "flex flex-wrap gap-1",
+   "flex flex-col items-start gap-1",
+   "text-xs font-bold ${isMin ?",
+   "border-transparent bg-emerald-100 text-emerald-800 text-[9px] px-1.5",
+   "max-w-5xl max-h-[92vh] overflow-auto",
+   "flex items-center gap-2",
+   "text-sm text-muted-foreground text-center py-8",
+   "rounded-xl border overflow-x-auto",
+   "bg-stone-50 hover:bg-stone-50",
+   "sticky right-0 bg-stone-50 z-10 w-28",
+   "flex items-start gap-2"
+  ],
+  "first": [
+   "font-mono text-[11px]",
+   "flex items-center gap-1.5 text-xs",
+   "h-2 w-2 rounded-full",
+   "text-muted-foreground"
+  ]
+ },
+ {
+  "file": "StoreHero.tsx",
+  "lines": 108,
+  "n_class_attrs": 13,
+  "structural": [
+   "text-lg sm:text-xl md:text-2xl font-black text-white leading-8 drop-shadow-sm",
+   "text-xs md:text-sm text-white/90 leading-6 line-clamp-3",
+   "mt-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-white/95 text-stone-900 text-xs font-bold px-4 py-2 hover:bg-emerald-50 transition-colors",
+   "h-3.5 w-3.5",
+   "h-1.5 rounded-full transition-all duration-300 ${i === index ?"
+  ],
+  "first": [
+   "relative rounded-2xl overflow-hidden h-44 sm:h-56 md:h-72 group mb-4",
+   "absolute inset-0 transition-opacity duration-700 ease-out ${i === index ?",
+   "absolute inset-0 h-full w-full object-cover",
+   "absolute inset-0 bg-gradient-to-l from-black/75 via-black/40 to-black/10"
+  ]
+ },
+ {
+  "file": "StoreOrderCart.tsx",
+  "lines": 445,
+  "n_class_attrs": 66,
+  "structural": [
+   "max-w-2xl max-h-[92vh] overflow-y-auto",
+   "flex items-center gap-2",
+   "h-5 w-5 text-emerald-600",
+   "grid gap-4 py-2 text-center",
+   "h-12 w-12 text-emerald-500 mx-auto",
+   "text-lg font-black text-emerald-700",
+   "font-mono",
+   "text-sm text-muted-foreground mt-1",
+   "font-bold text-stone-700",
+   "text-xs text-muted-foreground mt-2 leading-5",
+   "flex justify-center gap-2",
+   "grid gap-4",
+   "rounded-xl border bg-emerald-50/60 border-emerald-200 p-3 flex flex-wrap items-center gap-2",
+   "h-4 w-4 text-emerald-700"
+  ],
+  "first": [
+   "max-w-2xl max-h-[92vh] overflow-y-auto",
+   "flex items-center gap-2",
+   "h-5 w-5 text-emerald-600",
+   "grid gap-4 py-2 text-center"
+  ]
+ },
+ {
+  "file": "StoreShared.tsx",
+  "lines": 76,
+  "n_class_attrs": 4,
+  "structural": [
+   "h-full w-full ${fit ===",
+   "h-full w-full bg-gradient-to-bl",
+   "grid place-items-center relative",
+   "h-1/2 w-1/2 max-h-16 max-w-16 opacity-75"
+  ],
+  "first": [
+   "h-full w-full ${fit ===",
+   "h-full w-full bg-gradient-to-bl",
+   "grid place-items-center relative",
+   "h-1/2 w-1/2 max-h-16 max-w-16 opacity-75"
+  ]
+ },
+ {
+  "file": "StorefrontView.tsx",
+  "lines": 641,
+  "n_class_attrs": 108,
+  "structural": [
+   "rounded-2xl overflow-hidden bg-gradient-to-l from-emerald-800 via-emerald-600 to-teal-500 text-white shadow-md mb-5",
+   "p-5 md:p-6 flex flex-col md:flex-row md:items-center gap-4",
+   "text-xl md:text-2xl font-black flex items-center gap-2.5",
+   "grid place-items-center h-10 w-10 rounded-xl bg-white/15",
+   "text-xs md:text-sm text-white/80 mt-2 leading-6 max-w-2xl",
+   "bg-white/95 text-stone-800 border-0 pr-9 placeholder:text-stone-400",
+   "bg-white text-emerald-700 hover:bg-emerald-50 shrink-0 relative",
+   "h-4 w-4 ml-1",
+   "bg-white/10 border-white/30 text-white hover:bg-white/20 hover:text-white shrink-0",
+   "flex flex-col sm:flex-row gap-2 mb-4",
+   "bg-card pr-9 placeholder:text-stone-400",
+   "flex flex-wrap items-center gap-1.5 mb-2",
+   "mr-1 rounded-full bg-black/10 px-1.5 text-[10px] leading-5",
+   "flex flex-wrap items-center gap-1.5 mb-3"
+  ],
+  "first": [
+   "rounded-2xl overflow-hidden bg-gradient-to-l from-emerald-800 via-emerald-600 to-teal-500 text-white shadow-md mb-5",
+   "p-5 md:p-6 flex flex-col md:flex-row md:items-center gap-4",
+   "text-xl md:text-2xl font-black flex items-center gap-2.5",
+   "grid place-items-center h-10 w-10 rounded-xl bg-white/15"
+  ]
+ },
+ {
+  "file": "SuppliersView.tsx",
+  "lines": 123,
+  "n_class_attrs": 12,
+  "structural": [
+   "h-4 w-4 ml-1",
+   "text-sm text-rose-600 py-6 text-center",
+   "font-mono text-xs",
+   "text-sm font-medium",
+   "text-sm font-bold ${s.balanceRls > 0 ?",
+   "max-w-md",
+   "grid gap-3",
+   "grid grid-cols-2 gap-2"
+  ],
+  "first": [
+   "h-4 w-4 ml-1",
+   "text-sm text-rose-600 py-6 text-center",
+   "font-mono text-xs",
+   "text-sm font-medium"
+  ]
+ },
+ {
+  "file": "TerritoriesView.tsx",
+  "lines": 176,
+  "n_class_attrs": 11,
+  "structural": [
+   "h-4 w-4 ml-1",
+   "text-sm text-rose-600 py-6 text-center",
+   "font-mono text-xs",
+   "border-transparent bg-emerald-100 text-emerald-800",
+   "max-w-lg max-h-[92vh] overflow-y-auto",
+   "grid gap-3",
+   "grid grid-cols-2 gap-2",
+   "flex justify-end gap-2"
+  ],
+  "first": [
+   "h-4 w-4 ml-1",
+   "text-sm text-rose-600 py-6 text-center",
+   "font-mono text-xs",
+   "border-transparent bg-emerald-100 text-emerald-800"
+  ]
+ },
+ {
+  "file": "UsersView.tsx",
+  "lines": 238,
+  "n_class_attrs": 24,
+  "structural": [
+   "h-4 w-4 ml-1",
+   "text-sm text-rose-600 py-6 text-center",
+   "text-sm font-medium",
+   "flex flex-wrap gap-1",
+   "rounded-xl border bg-card overflow-hidden",
+   "overflow-x-auto",
+   "bg-stone-50",
+   "sticky right-0 bg-stone-50 min-w-32",
+   "sticky right-0 bg-card text-xs min-w-32",
+   "max-w-md max-h-[92vh] overflow-y-auto",
+   "grid gap-3",
+   "rounded-lg border max-h-44 overflow-y-auto p-2 grid gap-1.5",
+   "flex items-center gap-2 text-xs px-1 py-1 rounded hover:bg-stone-50",
+   "flex justify-end gap-2"
+  ],
+  "first": [
+   "h-4 w-4 ml-1",
+   "text-sm text-rose-600 py-6 text-center",
+   "text-sm font-medium",
+   "text-[9px]"
+  ]
+ },
+ {
+  "file": "VisitorApp.tsx",
+  "lines": 325,
+  "n_class_attrs": 90,
+  "structural": [
+   "mx-auto max-w-md pb-8",
+   "text-xs underline text-emerald-700 font-medium",
+   "text-xs underline text-muted-foreground",
+   "w-full grid ${user.permissions.includes(",
+   "flex gap-2 mb-3",
+   "h-4 w-4 ml-1",
+   "text-sm text-center py-6 text-muted-foreground",
+   "grid gap-2",
+   "rounded-xl border bg-card p-3",
+   "flex items-start justify-between",
+   "text-sm font-bold flex items-center gap-1.5",
+   "h-4 w-4 text-stone-400",
+   "text-sm text-muted-foreground text-center py-8",
+   "max-w-md max-h-[85vh] overflow-y-auto"
+  ],
+  "first": [
+   "mx-auto max-w-md pb-8",
+   "text-xs underline text-emerald-700 font-medium",
+   "text-xs underline text-muted-foreground",
+   "w-full grid ${user.permissions.includes("
+  ]
+ },
+ {
+  "file": "VisitorCommissionsView.tsx",
+  "lines": 116,
+  "n_class_attrs": 26,
+  "structural": [
+   "grid grid-cols-3 gap-2 mb-3",
+   "flex flex-wrap items-end gap-2 mb-3",
+   "h-8 text-xs w-36",
+   "h-3.5 w-3.5 ml-1",
+   "rounded-lg border overflow-x-auto",
+   "w-full text-sm",
+   "bg-muted/50 text-xs text-muted-foreground",
+   "p-2 text-right",
+   "border-t",
+   "p-2 text-xs",
+   "p-2 font-bold"
+  ],
+  "first": [
+   "grid grid-cols-3 gap-2 mb-3",
+   "flex flex-wrap items-end gap-2 mb-3",
+   "text-[11px] text-muted-foreground block mb-1",
+   "h-8 text-xs w-36"
+  ]
+ },
+ {
+  "file": "VisitsView.tsx",
+  "lines": 294,
+  "n_class_attrs": 39,
+  "structural": [
+   "h-4 w-4 ml-1",
+   "grid lg:grid-cols-3 gap-4 mb-5",
+   "rounded-xl border bg-card p-4",
+   "text-sm font-bold mb-2",
+   "text-xs text-muted-foreground grid gap-1.5",
+   "text-sm text-rose-600 py-6 text-center",
+   "border-transparent bg-amber-100 text-amber-800",
+   "text-xs text-muted-foreground",
+   "text-xs text-muted-foreground line-clamp-1",
+   "text-sm font-bold mb-3",
+   "text-xs text-muted-foreground mb-3",
+   "text-xs text-muted-foreground mb-3 grid gap-1",
+   "flex flex-wrap gap-2",
+   "text-xs text-muted-foreground grid gap-1"
+  ],
+  "first": [
+   "h-4 w-4 ml-1",
+   "grid lg:grid-cols-3 gap-4 mb-5",
+   "rounded-xl border bg-card p-4",
+   "text-sm font-bold mb-2"
+  ]
+ },
+ {
+  "file": "kit.tsx",
+  "lines": 429,
+  "n_class_attrs": 27,
+  "structural": [
+   "border-transparent ${STATUS_BADGE_CLASS[status] ??",
+   "border-transparent ${ASSIGNMENT_STATUS_BADGE_CLASS[status] ??",
+   "flex flex-wrap items-start justify-between gap-3 mb-5",
+   "text-xl font-bold",
+   "text-sm text-muted-foreground mt-1",
+   "flex flex-wrap items-center gap-2",
+   "rounded-xl border border-t-4",
+   "bg-card p-4 shadow-sm",
+   "text-xs text-muted-foreground",
+   "text-lg font-bold mt-1.5",
+   "text-xs text-muted-foreground mt-1",
+   "flex flex-col items-center justify-center gap-2 py-12 text-muted-foreground",
+   "h-8 w-8 opacity-50",
+   "flex flex-col items-center justify-center gap-3 py-10"
+  ],
+  "first": [
+   "object-cover ${imgClass ??",
+   "border-transparent ${STATUS_BADGE_CLASS[status] ??",
+   "border-transparent ${ASSIGNMENT_STATUS_BADGE_CLASS[status] ??",
+   "flex flex-wrap items-start justify-between gap-3 mb-5"
+  ]
+ }
+]
