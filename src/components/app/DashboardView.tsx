@@ -5,6 +5,7 @@ import type { SessionUserLike, ViewKeyLike } from './types'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import { AlertTriangle } from 'lucide-react'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useLgSkin } from '@/hooks/use-lg-skin'
 
 type DashboardData = {
   salesTodayRls: number
@@ -32,6 +33,7 @@ type DashboardData = {
 
 export default function DashboardView({ user, go }: { user: SessionUserLike; go: (v: ViewKeyLike) => void }) {
   const { data, loading, error, reload } = useApiData<DashboardData>('/api/dashboard')
+  const lgOn = useLgSkin()
 
   if (loading) return <Spinner label="در حال محاسبه شاخص‌ها…" />
   if (error) return (
@@ -84,11 +86,12 @@ export default function DashboardView({ user, go }: { user: SessionUserLike; go:
       {/* وضعیت سفارش‌ها */}
       <div className="rounded-xl border bg-card p-4">
         <div className="text-sm font-bold mb-3">وضعیت سفارش‌ها</div>
-        <div className="flex flex-wrap gap-2">
+        {/* چیپ‌های وضعیت — زیر پوستهٔ Liquid با بافت .lg-chip کیت (§2.2 مرجع) */}
+        <div className={lgOn ? 'lg-chips' : 'flex flex-wrap gap-2'}>
           {['SUBMITTED', 'RESERVED', 'CONFIRMED', 'CREDIT_APPROVED', 'PAID', 'PICKING', 'READY_FOR_DISPATCH', 'DISPATCHED', 'DELIVERED', 'COMPLETED', 'CANCELLED', 'REJECTED'].map(k => (
-            <div key={k} className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 bg-stone-50">
+            <div key={k} className={lgOn ? 'lg-chip' : 'flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 bg-stone-50'}>
               <StatusBadge status={k} />
-              <span className="text-sm font-bold">{formatFaNumber(s[k] ?? 0)}</span>
+              <span className={lgOn ? 'lg-chip__count' : 'text-sm font-bold'}>{formatFaNumber(s[k] ?? 0)}</span>
             </div>
           ))}
         </div>
@@ -101,7 +104,25 @@ export default function DashboardView({ user, go }: { user: SessionUserLike; go:
       <div className="rounded-xl border bg-card p-4">
         <div className="text-sm font-bold mb-3">ترکیب فروش و وصول — ۱۴ روز اخیر</div>
         {salesTotal14 === 0 && colTotal14 === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-8">در ۱۴ روز اخیر فروش یا وصولی ثبت نشده است</p>
+          // حالت خالی — زیر پوستهٔ Liquid ساختار حلقهٔ دونات دیده می‌شود؛ در کلاسیک متن سادهٔ قبلی
+          lgOn ? (
+            <div className="flex flex-col items-center gap-3 py-6" dir="rtl">
+              <div className="lg-donut-empty" aria-hidden>
+                <span className="lg-donut-empty__ring" />
+                <span className="lg-donut-empty__label">
+                  <b>بدون داده</b>
+                  <span>۱۴ روز اخیر</span>
+                </span>
+              </div>
+              <p className="text-sm text-muted-foreground text-center leading-6">
+                در ۱۴ روز اخیر فروش یا وصولی ثبت نشده است
+                <br />
+                <span className="text-xs opacity-80">با ثبت اولین سفارش، ترکیب فروش و وصول اینجا نمایش داده می‌شود</span>
+              </p>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground text-center py-8">در ۱۴ روز اخیر فروش یا وصولی ثبت نشده است</p>
+          )
         ) : (
           <div className="relative" dir="ltr">
             <ResponsiveContainer width="100%" height={260}>
@@ -113,9 +134,9 @@ export default function DashboardView({ user, go }: { user: SessionUserLike; go:
                   cx="50%"
                   cy="46%"
                   innerRadius="62%"
-                  outerRadius="88%"
+                  outerRadius="94%"
                   paddingAngle={3}
-                  cornerRadius={8}
+                  cornerRadius={10}
                   stroke="none"
                   startAngle={90}
                   endAngle={-270}

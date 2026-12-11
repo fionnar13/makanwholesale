@@ -258,6 +258,8 @@ html[data-lg="on"] .lg-tabs__pill{
   transition:left .45s var(--lg-slide), width .45s var(--lg-slide), top .3s ease, height .3s ease;
 }
 html[data-lg="on"] [data-slot="tabs-trigger"]{
+  position:relative;
+  z-index:2; /* متن تب بالای قرص لغزان (z-index:1) بنشیند */
   background:none;
   border:0;
   box-shadow:none;
@@ -268,13 +270,42 @@ html[data-lg="on"] [data-slot="tabs-trigger"]{
   font-size:14px;
   color:var(--lg-ink);
   text-shadow:0 1px 0 rgba(255,255,255,.6);
+  /* حس دکمه — حرکت و سایهٔ نرم روی هاور/فشردن */
+  transition:color .2s, transform .25s var(--lg-spring), box-shadow .3s, background .25s, border-color .25s;
 }
+/* هاور همهٔ تب‌ها — بالا آمدن نرم مثل دکمه‌های کیت */
+html[data-lg="on"] [data-slot="tabs-trigger"]:hover:not(:disabled){
+  transform:translateY(-1px);
+}
+html[data-lg="on"] [data-slot="tabs-trigger"]:active:not(:disabled){
+  transform:translateY(0) scale(.965);
+  transition-duration:.06s;
+}
+/* تب غیرفعال — دکمهٔ شیشه‌ای ملایم (پس‌زمینهٔ سفید نیمه‌شفاف + حاشیهٔ سفید نازک) */
+html[data-lg="on"] [data-slot="tabs-trigger"][data-state="inactive"]{
+  background:linear-gradient(180deg, rgba(255,255,255,.46), rgba(255,255,255,.26));
+  border:1px solid rgba(255,255,255,.62);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.85), inset 0 -2px 4px rgba(150,160,232,.16),
+    0 2px 6px -3px rgba(100,110,200,.45);
+}
+html[data-lg="on"] [data-slot="tabs-trigger"][data-state="inactive"]:hover:not(:disabled){
+  background:linear-gradient(180deg, rgba(255,255,255,.7), rgba(255,255,255,.44));
+  box-shadow:
+    inset 0 1px 0 #fff, inset 0 -2px 4px rgba(150,160,232,.14),
+    0 4px 12px -4px rgba(110,140,240,.55), 0 0 0 3px rgba(255,255,255,.35);
+  color:var(--lg-p-ink);
+}
+/* تب فعال — روی قرص لغزان می‌نشیند (شفاف)؛ هاور فقط گلو نرم دور قرص */
 html[data-lg="on"] [data-slot="tabs-trigger"][data-state="active"]{
   background:none;
   box-shadow:none;
   color:#fff;
   font-weight:600;
   text-shadow:0 1px 2px var(--lg-p-text-shadow);
+}
+html[data-lg="on"] [data-slot="tabs-trigger"][data-state="active"]:hover:not(:disabled){
+  box-shadow:0 0 0 3px rgba(255,255,255,.4), 0 6px 14px -5px var(--lg-p-glow);
 }
 
 /* ─── §۱۰ جدول‌ها — بافت .lg-table روی جدول‌های shadcn (فقط CSS، بدون تغییر مارک‌آپ) ─── */
@@ -353,11 +384,119 @@ html[data-lg="on"] .recharts-default-tooltip{
 }
 html[data-lg="on"] .recharts-tooltip-label{ color:var(--lg-ink); }
 
-/* ─── §۱۳ تب‌ها و KPI در موبایل (۳۷۵px) ─── */
+/* ─── §۱۳ فروشگاه — دکمهٔ فیلتر چیپی + گزینه‌های شیشه‌ای + حالت خالی دونات ─── */
+/* دکمهٔ فیلتر دسته‌بندی/برند — چیپ شیشه‌ای کیت (§2.2) روی SelectTrigger (اولویت بر §۱۱) */
+html[data-lg="on"] [data-slot="select-trigger"].lg-chip{
+  height:38px;
+  padding:0 14px;
+  gap:8px;
+  border:0;
+  border-radius:12px;
+  font-weight:800;
+  font-size:13.5px;
+  color:var(--lg-ink);
+  background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(236,239,253,.65));
+  box-shadow:inset 0 1px 0 #fff, inset 0 -2px 4px rgba(150,160,232,.18), 0 0 0 1px rgba(160,168,220,.45), 0 3px 8px -4px rgba(100,110,200,.35);
+  transition:transform .18s var(--lg-spring), box-shadow .25s, color .2s;
+}
+html[data-lg="on"] [data-slot="select-trigger"].lg-chip:hover{
+  transform:translateY(-2px);
+  box-shadow:inset 0 1px 0 #fff, inset 0 -2px 4px rgba(150,160,232,.16), 0 0 0 1px rgba(160,168,220,.45), 0 6px 14px -6px rgba(110,140,240,.55);
+}
+html[data-lg="on"] [data-slot="select-trigger"].lg-chip:focus-visible{
+  box-shadow:inset 0 1px 0 #fff, inset 0 -2px 4px rgba(150,160,232,.18), 0 0 0 1px rgba(160,168,220,.45), 0 0 0 3px rgba(110,140,240,.4);
+}
+/* چیپ با فیلتر فعال — لهجهٔ آبی مایع پالت */
+html[data-lg="on"] [data-slot="select-trigger"].lg-chip.is-active{
+  color:var(--lg-p-ink);
+  box-shadow:inset 0 1px 0 #fff, inset 0 -2px 4px rgba(150,160,232,.18), 0 0 0 1.5px color-mix(in oklab, var(--lg-p2) 60%, transparent), 0 4px 12px -5px var(--lg-p-glow);
+}
+html[data-lg="on"] [data-slot="select-trigger"].lg-chip svg{
+  width:15px; height:15px;
+  color:var(--lg-p-ink);
+  opacity:.75;
+}
+/* گزینه‌های منوی کشویی — .lg-option کیت روی SelectItem */
+html[data-lg="on"] [data-slot="select-item"].lg-option{
+  height:32px;
+  /* جای نشانگر انتخاب shadcn (right-2) — در RTL همان آغاز خط است */
+  padding-inline-start:28px;
+  padding-inline-end:10px;
+  font-weight:500;
+  color:var(--lg-ink);
+}
+/* نقطهٔ سرآغاز .lg-option کیت اینجا لازم نیست — تیک shadcn جای آن را می‌گیرد */
+html[data-lg="on"] [data-slot="select-item"].lg-option::before{
+  display:none;
+}
+html[data-lg="on"] [data-slot="select-item"].lg-option[data-highlighted]{
+  background:rgba(255,255,255,.6);
+  color:var(--lg-p-ink);
+}
+/* تیکِ گزینهٔ انتخاب‌شده — شادکن data-state را به .lg-option می‌پل کند */
+html[data-lg="on"] [data-slot="select-item"].lg-option[data-state="checked"] svg{
+  opacity:1;
+  transform:none;
+}
+/* شمارندهٔ چیپ وضعیت داشبورد */
+html[data-lg="on"] .lg-chip__count{
+  display:inline-grid;
+  place-items:center;
+  min-width:22px;
+  height:20px;
+  padding:0 7px;
+  border-radius:999px;
+  font-size:11px;
+  font-weight:800;
+  color:var(--lg-ink-2);
+  background:rgba(255,255,255,.62);
+  box-shadow:inset 0 0 0 1px rgba(160,168,220,.4);
+}
+/* حالت خالی دونات — ساختار حلقهٔ نمودار حتی بدون داده دیده می‌شود */
+html[data-lg="on"] .lg-donut-empty{
+  position:relative;
+  width:168px;
+  height:168px;
+}
+html[data-lg="on"] .lg-donut-empty__ring{
+  display:block;
+  width:100%;
+  height:100%;
+  border-radius:50%;
+  background:conic-gradient(from 90deg,
+    color-mix(in oklab, var(--lg-c1) 26%, rgba(255,255,255,.35)) 0 36%,
+    color-mix(in oklab, var(--lg-c2) 26%, rgba(255,255,255,.35)) 36% 62%,
+    rgba(255,255,255,.55) 62% 100%);
+  -webkit-mask:radial-gradient(closest-side, transparent 60%, #000 61%);
+  mask:radial-gradient(closest-side, transparent 60%, #000 61%);
+  filter:drop-shadow(0 8px 14px rgba(110,120,200,.28));
+}
+html[data-lg="on"] .lg-donut-empty__label{
+  position:absolute;
+  inset:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:2px;
+  font-size:11.5px;
+  color:var(--lg-ink-3);
+  text-align:center;
+}
+html[data-lg="on"] .lg-donut-empty__label b{
+  font-size:13px;
+  color:var(--lg-ink-2);
+}
+
+/* ─── §۱۴ تب‌ها و KPI و فیلترها در موبایل (۳۷۵px) ─── */
 @media (max-width:639px){
   html[data-lg="on"] [data-slot="tabs-list"]{ min-height:42px; padding:5px; }
   html[data-lg="on"] [data-slot="tabs-trigger"]{ height:32px; padding:0 12px; font-size:13px; }
   html[data-lg="on"] .lg-tabs__pill{ border-radius:10px; }
+  /* چیپ‌های فیلتر فروشگاه — عرض کامل تا از صفحه بیرون نزنند */
+  html[data-lg="on"] [data-slot="select-trigger"].lg-chip{ height:36px; font-size:12.5px; }
+  /* حالت خالی دونات — کوچک‌تر برای جا شدن در کارت */
+  html[data-lg="on"] .lg-donut-empty{ width:140px; height:140px; }
   /* کارت‌های KPI حلقه‌دار — چیدمان ستونی از کیت (§2.2b) خودش موبایل را هندل می‌کند */
 }
 

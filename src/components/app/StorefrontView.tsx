@@ -12,6 +12,7 @@ import StoreHero from './StoreHero'
 import ImageLightbox, { type LightboxImage } from './ImageLightbox'
 import StoreOrderCart, { type CartItem } from './StoreOrderCart'
 import type { ProductListItem, SessionUserLike } from './types'
+import { useLgSkin } from '@/hooks/use-lg-skin'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -27,6 +28,7 @@ const COMPARE_HINT = 'حداکثر ۴ محصول هم‌زمان قابل مقا
 const CART_STORAGE_KEY = 'bwh-storefront-cart'
 
 export default function StorefrontView({ user }: { user?: SessionUserLike }) {
+  const lgOn = useLgSkin()
   const { data, loading, error, reload } = useApiData<ProductListItem[]>('/api/products')
   const { data: meta } = useApiData<StoreMeta>('/api/products?meta=1')
   // بنرهای هیرو از تنظیمات وب‌سایت (مدیریت از پنل مدیریت → بنرهای فروشگاه)
@@ -80,6 +82,10 @@ export default function StorefrontView({ user }: { user?: SessionUserLike }) {
     () => (meta?.brands ?? []).filter(b => !categoryId || b.categoryId === categoryId),
     [meta, categoryId],
   )
+
+  // نام انتخاب‌های فعلی برای برچسب دکمه‌های کشویی («دسته‌بندی: همه» / «برند: X»)
+  const selectedCat = meta?.categories?.find(c => c.id === categoryId) ?? null
+  const selectedBrand = (meta?.brands ?? []).find(b => b.id === brandId) ?? null
 
   const filtered = useMemo(() => {
     let list = baseList.filter(p => (!categoryId || p.categoryId === categoryId) && (!brandId || p.brandId === brandId))
@@ -166,14 +172,32 @@ export default function StorefrontView({ user }: { user?: SessionUserLike }) {
       {heroBanners.length > 0 ? (
         <StoreHero slides={heroBanners} />
       ) : (
-        <div className="rounded-2xl overflow-hidden bg-gradient-to-l from-emerald-800 via-emerald-600 to-teal-500 text-white shadow-md mb-5">
-          <div className="p-5 md:p-6 flex flex-col md:flex-row md:items-center gap-4">
+        /* بنر پیش‌فرض — زیر پوستهٔ Liquid: .lg-hero شیشه‌ای کیت (§5.4 مرجع)؛ در کلاسیک: گرادیانت سبز قبلی */
+        <div
+          className={lgOn
+            ? 'lg-hero mb-5'
+            : 'rounded-2xl overflow-hidden bg-gradient-to-l from-emerald-800 via-emerald-600 to-teal-500 text-white shadow-md mb-5'}
+        >
+          {lgOn && (
+            <>
+              <span className="lg-bubble lg-float" style={{ left: 56, top: 24, width: 26, height: 26 }} aria-hidden />
+              <span className="lg-bubble lg-float" style={{ left: 104, top: 38, width: 16, height: 16, animationDelay: '-1.2s' }} aria-hidden />
+              <span className="lg-bubble lg-float" style={{ left: 82, top: 58, width: 22, height: 22, animationDelay: '-2.1s' }} aria-hidden />
+            </>
+          )}
+          <div className="p-5 md:p-6 flex flex-col md:flex-row md:items-center gap-4 relative">
             <div className="flex-1">
-              <div className="text-xl md:text-2xl font-black flex items-center gap-2.5">
+              <div className={lgOn
+                ? 'lg-hero__title flex items-center gap-2.5 text-lg md:text-2xl'
+                : 'text-xl md:text-2xl font-black flex items-center gap-2.5'}
+              >
                 <span className="grid place-items-center h-10 w-10 rounded-xl bg-white/15" aria-hidden><Store className="h-5 w-5" /></span>
                 فروشگاه محصولات
               </div>
-              <p className="text-xs md:text-sm text-white/80 mt-2 leading-6 max-w-2xl">
+              <p className={lgOn
+                ? 'text-xs md:text-sm text-white/85 mt-2 leading-6 max-w-2xl'
+                : 'text-xs md:text-sm text-white/80 mt-2 leading-6 max-w-2xl'}
+              >
                 همان کاتالوگی که ویزیتور به مشتری نشان می‌دهد — با قیمت عمومی، موجودی زنده و امکان مقایسه؛
                 مدیر سیستم و آدمین نیز همین نما را می‌بینند
               </p>
@@ -241,28 +265,50 @@ export default function StorefrontView({ user }: { user?: SessionUserLike }) {
         </div>
       )}
 
-      {/* فیلتر دسته‌بندی‌ها */}
-      <div className="flex flex-wrap items-center gap-1.5 mb-2" role="group" aria-label="فیلتر دسته‌بندی">
-        <Chip active={categoryId === null} onClick={() => changeCategory(null)}>همه دسته‌ها</Chip>
-        {meta?.categories?.map(c => (
-          <Chip key={c.id} active={categoryId === c.id} onClick={() => changeCategory(c.id)}>
-            {c.name}
-            <span className="mr-1 rounded-full bg-black/10 px-1.5 text-[10px] leading-5">{formatFaNumber(catCounts.get(c.id) ?? 0)}</span>
-          </Chip>
-        ))}
-      </div>
+      {/* فیلترهای کشویی دسته‌بندی و برند — جایگزین لیست شلوغ چیپ‌ها
+          زیر پوستهٔ Liquid: دکمهٔ چیپ شیشه‌ای (lg-chip) + منوی شیشه‌ای (lg-glass/lg-option) */}
+      <div className="flex flex-wrap items-center gap-2 mb-3" role="group" aria-label="فیلتر دسته‌بندی و برند">
+        <Select value={categoryId ?? 'all'} onValueChange={v => changeCategory(v === 'all' ? null : v)}>
+          <SelectTrigger
+            aria-label="فیلتر دسته‌بندی"
+            className={`min-w-0 w-full sm:w-56 ${lgOn ? `lg-chip${categoryId ? ' is-active' : ''}` : ''}`}
+          >
+            <span className="truncate">
+              دسته‌بندی: <b className="font-extrabold">{selectedCat ? selectedCat.name : 'همه'}</b>
+            </span>
+          </SelectTrigger>
+          <SelectContent className={lgOn ? 'lg-glass' : undefined}>
+            <SelectItem value="all" className={lgOn ? 'lg-option' : undefined}>همه دسته‌ها</SelectItem>
+            {meta?.categories?.map(c => (
+              <SelectItem key={c.id} value={c.id} className={lgOn ? 'lg-option' : undefined}>
+                {c.name}
+                <span className="text-[10px] opacity-60">{formatFaNumber(catCounts.get(c.id) ?? 0)} کالا</span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
-      {/* فیلتر برندها — وابسته به دسته‌بندی انتخابی */}
-      <div className="flex flex-wrap items-center gap-1.5 mb-3" role="group" aria-label="فیلتر برند">
-        <Chip tone="brand" active={brandId === null} onClick={() => setBrandId(null)}>همه برندها</Chip>
-        {brandOptions.map(b => (
-          <Chip key={b.id} tone="brand" active={brandId === b.id} onClick={() => setBrandId(b.id)}>
-            {b.name}{!b.isConfirmed && <span className="text-[9px] opacity-70"> (نیازمند تأیید)</span>}
-          </Chip>
-        ))}
-        {brandOptions.length === 0 && (
-          <span className="text-[11px] text-muted-foreground">برندی برای این دسته ثبت نشده است</span>
-        )}
+        <Select value={brandId ?? 'all'} onValueChange={v => setBrandId(v === 'all' ? null : v)}>
+          <SelectTrigger
+            aria-label="فیلتر برند"
+            className={`min-w-0 w-full sm:w-56 ${lgOn ? `lg-chip${brandId ? ' is-active' : ''}` : ''}`}
+          >
+            <span className="truncate">
+              برند: <b className="font-extrabold">{selectedBrand ? selectedBrand.name : 'همه'}</b>
+            </span>
+          </SelectTrigger>
+          <SelectContent className={lgOn ? 'lg-glass' : undefined}>
+            <SelectItem value="all" className={lgOn ? 'lg-option' : undefined}>همه برندها</SelectItem>
+            {brandOptions.map(b => (
+              <SelectItem key={b.id} value={b.id} className={lgOn ? 'lg-option' : undefined}>
+                {b.name}{!b.isConfirmed ? ' (نیازمند تأیید)' : ''}
+              </SelectItem>
+            ))}
+            {brandOptions.length === 0 && (
+              <SelectItem disabled value="_none" className={lgOn ? 'lg-option' : undefined}>برندی برای این دسته ثبت نشده است</SelectItem>
+            )}
+          </SelectContent>
+        </Select>
       </div>
 
       {/* نوار ابزار */}
@@ -615,26 +661,3 @@ function SpecBox({ label, value, ltr }: { label: string; value: string; ltr?: bo
   )
 }
 
-// ─── چیپ فیلتر ───
-
-function Chip({ active, onClick, children, tone = 'cat' }: {
-  active: boolean
-  onClick: () => void
-  children: React.ReactNode
-  tone?: 'cat' | 'brand'
-}) {
-  const activeCls = tone === 'brand'
-    ? 'bg-stone-800 text-white border-stone-800 shadow-sm'
-    : 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-  return (
-    <button
-      onClick={onClick}
-      aria-pressed={active}
-      className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-        active ? activeCls : 'bg-card text-stone-600 border-stone-200 hover:border-emerald-400 hover:text-emerald-700'
-      }`}
-    >
-      {children}
-    </button>
-  )
-}
