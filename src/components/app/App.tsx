@@ -2,7 +2,7 @@
 // پوسته اپلیکیشن — احراز هویت، ناوبری، اعلان‌ها، جستجوی سراسری
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Bell, Building2, ClipboardList, FileClock, Handshake, ImagePlus, LayoutDashboard, LogOut, Map, MessageSquare,
+  Bell, Building2, ClipboardList, Droplets, FileClock, Handshake, ImagePlus, LayoutDashboard, LogOut, Map, MessageSquare,
   Menu, Package, Receipt, RotateCcw, Route, Search, Store, Truck, UserCog, Warehouse, BarChart3, Smartphone, Database, Plug, Bike,
 } from 'lucide-react'
 import { apiFetch, JDate, useApiData, StatusBadge, SiteIdentity, UserAvatar, LogoImg, SITE_CHANGED_EVENT } from './kit'
@@ -157,6 +157,15 @@ export function navigate(view: ViewKey) {
   window.location.hash = `#/${view}`
 }
 
+// ─── پوستهٔ Liquid Glass (طرح کارفرما) — در کنار پوستهٔ کلاسیک ───
+// «liquid» → data-lg="on" روی <html> (لایهٔ liquid-glass-theme.css فعال می‌شود)
+// «classic» → پوستهٔ فعلی بدون هیچ تغییری. انتخاب کاربر در localStorage می‌ماند.
+type Skin = 'liquid' | 'classic'
+const SKIN_KEY = 'bwh-skin'
+function readStoredSkin(): Skin {
+  try { return localStorage.getItem(SKIN_KEY) === 'classic' ? 'classic' : 'liquid' } catch { return 'liquid' }
+}
+
 function readHash(): ViewKey {
   const h = window.location.hash.replace(/^#\//, '') as ViewKey
   return (h in VIEW_TITLES) ? h : 'dashboard'
@@ -173,6 +182,7 @@ export default function App() {
   const [notifOpen, setNotifOpen] = useState(false)
   const [loginError, setLoginError] = useState<string | null>(null)
   const [avatarOpen, setAvatarOpen] = useState(false)
+  const [skin, setSkin] = useState<Skin>('liquid')
 
   // هویت وب‌سایت — عمومی است؛ حتی قبل از ورود برای صفحه لاگین خوانده می‌شود
   const { data: site, reload: reloadSite } = useApiData<SiteIdentity>('/api/site-settings')
@@ -206,6 +216,19 @@ export default function App() {
     const onHash = () => setView(readHash())
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  // پوستهٔ شیشه‌ای — فقط داخل اپِ واردشده اعمال می‌شود؛ صفحهٔ ورود کلاسیک می‌ماند
+  useEffect(() => { setSkin(readStoredSkin()) }, [])
+  useEffect(() => {
+    document.documentElement.dataset.lg = user && skin === 'liquid' ? 'on' : 'off'
+  }, [user, skin])
+  const toggleSkin = useCallback(() => {
+    setSkin(prev => {
+      const next: Skin = prev === 'liquid' ? 'classic' : 'liquid'
+      try { localStorage.setItem(SKIN_KEY, next) } catch { /* حالت خصوصی مرورگر */ }
+      return next
+    })
   }, [])
 
   // همگام‌سازی عنوان و فایوآیکون تب مرورگر با تنظیمات وب‌سایت
@@ -350,9 +373,10 @@ export default function App() {
 
   return (
     // قاب ثابت صفحه — اسکرول هر منطقه (سایدبار/محتوا) مستقل است و نوار پیمایش در هیچ‌کدام دیده نمی‌شود
-    <div className="h-dvh overflow-hidden flex flex-col bg-stone-100">
+    // هوک‌های bwh-* = نشانه‌گذاری پوستهٔ Liquid Glass (CSS: liquid-glass-theme.css)
+    <div className="bwh-app h-dvh overflow-hidden flex flex-col bg-stone-100">
       {/* هدر */}
-      <header className="sticky top-0 z-40 h-14 bg-sidebar text-sidebar-foreground shadow-sm flex items-center gap-3 px-3 md:px-5">
+      <header className="bwh-topbar sticky top-0 z-40 h-14 bg-sidebar text-sidebar-foreground shadow-sm flex items-center gap-3 px-3 md:px-5">
         {/* منوی موبایل */}
         <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
           <SheetTrigger asChild>
@@ -383,6 +407,17 @@ export default function App() {
         </nav>
 
         <div className="flex-1" />
+
+        {/* سوییچ پوسته — Liquid Glass (طرح کارفرما) / کلاسیک */}
+        <button
+          onClick={toggleSkin}
+          className={`relative p-2 rounded-md transition-colors ${skin === 'liquid' ? 'bg-sidebar-accent text-sidebar-foreground' : 'hover:bg-sidebar-accent'}`}
+          aria-label="پوستهٔ شیشه‌ای مایع"
+          aria-pressed={skin === 'liquid'}
+          title={skin === 'liquid' ? 'پوستهٔ Liquid Glass فعال است — بازگشت به کلاسیک' : 'پوستهٔ کلاسیک فعال است — تغییر به Liquid Glass'}
+        >
+          <Droplets className="h-5 w-5" />
+        </button>
 
         {/* جستجوی سراسری */}
         <button
@@ -477,9 +512,9 @@ export default function App() {
         </DropdownMenu>
       </header>
 
-      <div className="flex flex-1 min-h-0">
+      <div className="bwh-body flex flex-1 min-h-0">
         {/* سایدبار دسکتاپ — مستقل از محتوا؛ فقط خودش در صورت نیاز اسکرول نامرئی دارد */}
-        <aside className="hidden lg:flex flex-col w-60 shrink-0 bg-sidebar text-sidebar-foreground overflow-hidden">
+        <aside className="bwh-sidebar hidden lg:flex flex-col w-60 shrink-0 bg-sidebar text-sidebar-foreground overflow-hidden">
           <SidebarNav user={user} nav={visibleNav} view={view} go={go} />
         </aside>
 
