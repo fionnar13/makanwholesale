@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import "vazirmatn/Vazirmatn-font-face.css";
 import "./globals.css";
-// تم Liquid Glass مستقیماً ایمپورت می‌شود — @import داخل globals.css در Next.js 16 (Turbopack)
-// در بیلد تولیدی لود نمی‌شد و سایت بدون استایل بالا می‌آمد
+// همهٔ فایل‌های تم باید «مستقیماً» ایمپورت شوند — @import داخل globals.css در
+// Next.js 16 (Turbopack) در بیلد تولیدی لود نمی‌شود و سایت بدون استایل بالا می‌آمد.
+// ۱) Liquid Glass (داشبورد) ۲) توکن‌های Makan × Tunely ۳) تم «ورود بنکداری» (bd-*)
 import "./liquid-glass.css";
 import "./liquid-glass-theme.css";
+import "./../styles/themes/makan-tunely.css";
+import "./../styles/themes/bonakdari-auth.css";
 import { Toaster } from "sonner";
 import { db } from "@/lib/db";
 

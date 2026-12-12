@@ -1,9 +1,10 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* فایل‌های تم Liquid Glass دیگر اینجا @import نمی‌شوند — Next.js 16 + Turbopack
-   در لود @import داخل globals.css مشکل دارد و استایل‌ها در لایو حذف می‌شدند.
-   این دو فایل اکنون مستقیماً در src/app/layout.tsx ایمپورت می‌شوند. */
+/* هیچ فایل تمی اینجا @import نمی‌شود — Next.js 16 + Turbopack در لود @import
+   داخل globals.css مشکل دارد و آن‌ها را در بیلد تولیدی حذف می‌کند (علت اصلی
+   «سایت بدون استایل» بود). همهٔ فایل‌های تم به‌صورت مستقیم در src/app/layout.tsx
+   ایمپورت می‌شوند: liquid-glass، liquid-glass-theme، makan-tunely، bonakdari-auth. */
 
 @custom-variant dark (&:is(.dark *));
 
