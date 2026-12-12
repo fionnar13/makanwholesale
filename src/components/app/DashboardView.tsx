@@ -2,49 +2,63 @@
 // داشبورد مدیریتی — ارقام واقعی از Database
 import { useApiData, Money, JDate, StatCard, Spinner, StatusBadge, Num, formatFaNumber } from './kit'
 import type { SessionUserLike, ViewKeyLike } from './types'
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import type { CSSProperties } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useLgSkin } from '@/hooks/use-lg-skin'
 
-/* تولتیپ شیشه‌ای سفارشی دونات — زیر پوستهٔ Liquid با لبهٔ .lg-glass کیت، در کلاسیک کارت ساده.
-   Recharts پراپ‌های active/payload را تزریق می‌کند؛ glass فقط حالت ظاهری را انتخاب می‌کند. */
-function DonutTooltip({
+/* تولتیپ شیشه‌ای سفارشی نمودار خطی — زیر پوستهٔ Liquid با لبهٔ .lg-glass کیت، در کلاسیک کارت ساده.
+   Recharts پراپ‌های active/payload/label را تزریق می‌کند؛ glass فقط حالت ظاهری را انتخاب می‌کند. */
+function GlassChartTooltip({
   active,
   payload,
+  label,
   glass,
 }: {
   active?: boolean
-  payload?: Array<{ name?: string; value?: number | string; payload?: { fill?: string } }>
+  label?: string
+  payload?: Array<{ name?: string; dataKey?: string | number; value?: number | string; color?: string; stroke?: string; fill?: string }>
   glass?: boolean
 }) {
   if (!active || !payload || payload.length === 0) return null
+  const faName = (k?: string) => (k === 'sales' ? 'فروش' : k === 'collections' ? 'وصول' : k ?? '')
   return (
     <div
       dir="rtl"
       className={glass ? 'lg-glass lg-glass--soft' : 'rounded-xl border bg-card'}
       style={{ padding: glass ? '9px 15px 10px' : '10px 12px', minWidth: 172, fontFamily: 'inherit', fontSize: 13 }}
     >
-      <div className="mb-1.5 text-[11px] font-bold" style={glass ? { color: 'var(--lg-ink-3)' } : undefined}>
-        ترکیب ۱۴ روز اخیر
-      </div>
+      {label != null && label !== '' && (
+        <div className="mb-1.5 text-[11px] font-bold" style={glass ? { color: 'var(--lg-ink-3)' } : undefined}>
+          {label}
+        </div>
+      )}
       {payload.map((p, i) => {
-        const fill = p.payload?.fill ?? (i === 0 ? 'var(--lg-c1)' : 'var(--lg-c2)')
+        const key = typeof p.dataKey === 'string' ? p.dataKey : p.name
+        const fill = p.stroke ?? p.color ?? p.fill ?? (i === 0 ? 'var(--lg-c1)' : 'var(--lg-c2)')
         return (
-          <div key={p.name ?? i} className="flex items-center gap-2 py-0.5" style={glass ? { color: 'var(--lg-ink)' } : undefined}>
+          <div key={p.dataKey ?? p.name ?? i} className="flex items-center gap-2 py-0.5" style={glass ? { color: 'var(--lg-ink)' } : undefined}>
             <span
               aria-hidden
               className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ background: fill, boxShadow: 'inset 0 1px 1px rgba(255,255,255,.7), 0 0 0 1.5px rgba(255,255,255,.85)' }}
             />
-            <span className="font-medium">{p.name}:</span>
+            <span className="font-medium">{faName(key)}:</span>
             <b>{formatFaNumber(Math.round((Number(p.value) || 0) / 10))} تومان</b>
           </div>
         )
       })}
     </div>
   )
+}
+
+// کوتاه‌سازی مبالغ محور برای خوانایی
+const shortMoney = (v: number) => {
+  if (v >= 1_000_000_000) return `${formatFaNumber(Math.round(v / 1_000_000_000))} میلیارد`
+  if (v >= 1_000_000) return `${formatFaNumber(Math.round(v / 1_000_000))} م`
+  if (v >= 1000) return `${formatFaNumber(Math.round(v / 1000))} ه`
+  return formatFaNumber(v)
 }
 
 type DashboardData = {
@@ -102,14 +116,9 @@ export default function DashboardView({ user, go }: { user: SessionUserLike; go:
   const pctCollectedToday = d.salesTodayRls > 0 ? clampPct((d.receiptsTodayRls / d.salesTodayRls) * 100) : undefined
   // بدهی مشتریان نسبت به فروش ماه (میزان ریسک نقدینگی)
   const pctDebtVsSales = d.salesMonthRls > 0 ? clampPct((d.totalDebtRls / d.salesMonthRls) * 100) : undefined
-  // دونات: فروش در برابر وصول — سکتورها مستقیماً با توکن‌های کیت رنگ می‌شوند
-  // (fill="var(--lg-c1)" و fill="var(--lg-c2)"). زیر پوستهٔ Liquid همان پالت مایع کیت
-  // اعمال می‌شود؛ در کلاسیک همین دو متغیر روی کانتینر به سبز/کهربایی برند بازنگاشت می‌شوند.
-  const donutData = [
-    { name: 'فروش', value: salesTotal14 },
-    { name: 'وصول', value: colTotal14 },
-  ]
-  const classicDonutVars = { '--lg-c1': '#059669', '--lg-c2': '#d97706' } as CSSProperties
+  // نمودار خطی: خط فروش با var(--lg-c1) و خط وصول با var(--lg-c2) — زیر پوستهٔ Liquid پالت مایع کیت،
+  // در کلاسیک همین دو متغیر روی کانتینر به سبز/کهربایی برند بازنگاشت می‌شوند.
+  const classicChartVars = { '--lg-c1': '#059669', '--lg-c2': '#d97706' } as CSSProperties
 
   return (
     <div className="grid gap-6">
@@ -142,14 +151,15 @@ export default function DashboardView({ user, go }: { user: SessionUserLike; go:
         )}
       </div>
 
-      {/* نمودار دونات (Donut) — ترکیب فروش و وصول ۱۴ روز اخیر — کانتینر شیشه‌ای .lg-glass.lg-panel */}
+      {/* نمودار خطی/مساحتی — روند فروش و وصول مطالبات ۱۴ روز اخیر — کانتینر شیشه‌ای .lg-glass.lg-panel */}
       <div
         className={lgOn ? 'lg-glass lg-glass--soft lg-panel' : 'rounded-xl border bg-card p-4'}
-        style={lgOn ? undefined : classicDonutVars}
+        style={lgOn ? undefined : classicChartVars}
+        dir="ltr"
       >
-        <div className="text-sm font-bold mb-3">ترکیب فروش و وصول — ۱۴ روز اخیر</div>
+        <div className="text-sm font-bold mb-3" dir="rtl">روند فروش و وصول مطالبات — ۱۴ روز اخیر</div>
         {salesTotal14 === 0 && colTotal14 === 0 ? (
-          // حالت خالی — حلقهٔ شیشه‌ای دونات با پیام «داده‌ای برای نمایش وجود ندارد»
+          // حالت خالی — حلقهٔ شیشه‌ای با پیام «داده‌ای برای نمایش وجود ندارد»
           lgOn ? (
             <div className="flex flex-col items-center gap-3 py-6" dir="rtl">
               <div className="lg-donut-empty" aria-hidden>
@@ -163,7 +173,7 @@ export default function DashboardView({ user, go }: { user: SessionUserLike; go:
                 داده‌ای برای نمایش وجود ندارد
                 <br />
                 <span className="text-xs font-normal opacity-80">
-                  در ۱۴ روز اخیر فروش یا وصولی ثبت نشده — با ثبت اولین سفارش، ترکیب فروش و وصول اینجا زنده می‌شود
+                  در ۱۴ روز اخیر فروش یا وصولی ثبت نشده — با ثبت اولین سفارش، روند فروش و وصول اینجا زنده می‌شود
                 </span>
               </p>
             </div>
@@ -172,51 +182,30 @@ export default function DashboardView({ user, go }: { user: SessionUserLike; go:
           )
         ) : (
           <>
-            <div className="relative" dir="ltr">
-              <ResponsiveContainer width="100%" height={280}>
-                <PieChart>
-                  <Pie
-                    data={donutData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius="62%"
-                    outerRadius="100%"
-                    paddingAngle={3}
-                    cornerRadius={10}
-                    stroke="none"
-                    startAngle={90}
-                    endAngle={-270}
-                  >
-                    <Cell fill="var(--lg-c1)" />
-                    <Cell fill="var(--lg-c2)" />
-                  </Pie>
-                  <Tooltip content={<DonutTooltip glass={lgOn} />} />
-                </PieChart>
-              </ResponsiveContainer>
-              {/* عدد مرکزی دونات — مجموع فروش دوره، دقیقاً در مرکز حلقه (cy=۵۰٪) */}
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center" dir="rtl">
-                <span className="text-xs text-muted-foreground">مجموع فروش</span>
-                <span className="text-base font-bold"><Money rls={salesTotal14} /></span>
-              </div>
-            </div>
-            {/* راهنمای رنگ‌ها — چیپ‌های شیشه‌ای به‌جای Legend پیش‌فرض ری‌چارتس */}
-            <div className="mt-2 flex items-center justify-center gap-3" dir="rtl">
-              {[{ name: 'فروش', color: 'var(--lg-c1)' }, { name: 'وصول', color: 'var(--lg-c2)' }].map(it => (
-                <span
-                  key={it.name}
-                  className={lgOn ? 'lg-chip' : 'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs text-muted-foreground'}
-                >
-                  <span
-                    aria-hidden
-                    className="inline-block h-2.5 w-2.5 rounded-full"
-                    style={{ background: it.color, boxShadow: 'inset 0 1px 1px rgba(255,255,255,.7), 0 0 0 1.5px rgba(255,255,255,.85)' }}
-                  />
-                  {it.name}
-                </span>
-              ))}
-            </div>
+            <ResponsiveContainer width="100%" height={280}>
+              <AreaChart data={d.chart} margin={{ top: 5, right: 20, bottom: 5, left: 20 }}>
+                <defs>
+                  <linearGradient id="gSales" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--lg-c1)" stopOpacity={0.35} />
+                    <stop offset="100%" stopColor="var(--lg-c1)" stopOpacity={0.05} />
+                  </linearGradient>
+                  <linearGradient id="gCol" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--lg-c2)" stopOpacity={0.3} />
+                    <stop offset="100%" stopColor="var(--lg-c2)" stopOpacity={0.05} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke={lgOn ? 'var(--lg-line)' : '#e7e5e4'} />
+                <XAxis dataKey="day" tick={{ fontSize: 11, fill: lgOn ? 'var(--lg-ink-2)' : '#78716c' }} reversed />
+                <YAxis tick={{ fontSize: 10, fill: lgOn ? 'var(--lg-ink-2)' : '#78716c' }} tickFormatter={shortMoney} orientation="right" width={70} />
+                <Tooltip
+                  content={<GlassChartTooltip glass={lgOn} />}
+                  cursor={lgOn ? { stroke: 'var(--lg-c1)', strokeDasharray: '4 4', strokeOpacity: 0.55 } : undefined}
+                />
+                <Legend formatter={(v: string) => (v === 'sales' ? 'فروش' : 'وصول')} />
+                <Area type="monotone" dataKey="sales" stroke="var(--lg-c1)" fill="url(#gSales)" strokeWidth={2.5} />
+                <Area type="monotone" dataKey="collections" stroke="var(--lg-c2)" fill="url(#gCol)" strokeWidth={2.5} />
+              </AreaChart>
+            </ResponsiveContainer>
             {colTotal14 > 0 && salesTotal14 > 0 && (
               <p className="text-xs text-muted-foreground text-center mt-1" dir="rtl">
                 نسبت وصول به فروش دوره: <b>{formatFaNumber(clampPct((colTotal14 / salesTotal14) * 100))}٪</b>
