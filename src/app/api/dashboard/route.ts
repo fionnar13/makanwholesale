@@ -58,6 +58,8 @@ export async function GET(req: NextRequest) {
       .filter(b => b.physicalQtyBase - b.reservedQtyBase < b.product.reorderPointBase)
       .map(b => ({ productId: b.productId, name: b.product.name, availableBase: b.physicalQtyBase - b.reservedQtyBase, reorderPoint: b.product.reorderPointBase, unit: b.product.baseUnitName }))
     const totalAvailable = balances.reduce((s, b) => s + b.physicalQtyBase - b.reservedQtyBase, 0)
+    // تعداد کالاهای دارای موجودی — برای حلقهٔ «سلامت موجودی» داشبورد
+    const productCount = new Set(balances.map(b => b.productId)).size
 
     // سود ناخالص تخمینی ماه = فروش فاکتور شده − بهای تمام‌شده خروج‌های واقعی
     const cogsMonth = outLedger.reduce((s, l) => s + Math.abs(l.physDelta) * (l.lot?.costRls ?? 0), 0)
@@ -111,6 +113,7 @@ export async function GET(req: NextRequest) {
       awaitingDispatch: statusCounts['READY_FOR_DISPATCH'] ?? 0,
       lowStock,
       totalAvailableBase: totalAvailable,
+      productCount,
       nearExpiryLots: nearLots.map(l => ({ id: l.id, lotNo: l.lotNo, product: l.product.name, expiresAt: l.expiresAt, remainingBase: l.remainingQtyBase })),
       expiredLots: expiredLots.map(l => ({ id: l.id, lotNo: l.lotNo, product: l.product.name, expiresAt: l.expiresAt, remainingBase: l.remainingQtyBase })),
       chart,
