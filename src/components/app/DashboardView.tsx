@@ -2,10 +2,50 @@
 // داشبورد مدیریتی — ارقام واقعی از Database
 import { useApiData, Money, JDate, StatCard, Spinner, StatusBadge, Num, formatFaNumber } from './kit'
 import type { SessionUserLike, ViewKeyLike } from './types'
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts'
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
+import type { CSSProperties } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useLgSkin } from '@/hooks/use-lg-skin'
+
+/* تولتیپ شیشه‌ای سفارشی دونات — زیر پوستهٔ Liquid با لبهٔ .lg-glass کیت، در کلاسیک کارت ساده.
+   Recharts پراپ‌های active/payload را تزریق می‌کند؛ glass فقط حالت ظاهری را انتخاب می‌کند. */
+function DonutTooltip({
+  active,
+  payload,
+  glass,
+}: {
+  active?: boolean
+  payload?: Array<{ name?: string; value?: number | string; payload?: { fill?: string } }>
+  glass?: boolean
+}) {
+  if (!active || !payload || payload.length === 0) return null
+  return (
+    <div
+      dir="rtl"
+      className={glass ? 'lg-glass lg-glass--soft' : 'rounded-xl border bg-card'}
+      style={{ padding: glass ? '9px 15px 10px' : '10px 12px', minWidth: 172, fontFamily: 'inherit', fontSize: 13 }}
+    >
+      <div className="mb-1.5 text-[11px] font-bold" style={glass ? { color: 'var(--lg-ink-3)' } : undefined}>
+        ترکیب ۱۴ روز اخیر
+      </div>
+      {payload.map((p, i) => {
+        const fill = p.payload?.fill ?? (i === 0 ? 'var(--lg-c1)' : 'var(--lg-c2)')
+        return (
+          <div key={p.name ?? i} className="flex items-center gap-2 py-0.5" style={glass ? { color: 'var(--lg-ink)' } : undefined}>
+            <span
+              aria-hidden
+              className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+              style={{ background: fill, boxShadow: 'inset 0 1px 1px rgba(255,255,255,.7), 0 0 0 1.5px rgba(255,255,255,.85)' }}
+            />
+            <span className="font-medium">{p.name}:</span>
+            <b>{formatFaNumber(Math.round((Number(p.value) || 0) / 10))} تومان</b>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
 
 type DashboardData = {
   salesTodayRls: number
@@ -62,12 +102,14 @@ export default function DashboardView({ user, go }: { user: SessionUserLike; go:
   const pctCollectedToday = d.salesTodayRls > 0 ? clampPct((d.receiptsTodayRls / d.salesTodayRls) * 100) : undefined
   // بدهی مشتریان نسبت به فروش ماه (میزان ریسک نقدینگی)
   const pctDebtVsSales = d.salesMonthRls > 0 ? clampPct((d.totalDebtRls / d.salesMonthRls) * 100) : undefined
-  // دونات: فروش در برابر وصول — رنگ‌ها در پوستهٔ کلاسیک سبز/کهربایی برند و زیر پوستهٔ
-  // Liquid با پل CSS (liquid-glass-theme.css §۱۲) به var(--lg-c1)/var(--lg-c2) بازنگاشت می‌شوند
+  // دونات: فروش در برابر وصول — سکتورها مستقیماً با توکن‌های کیت رنگ می‌شوند
+  // (fill="var(--lg-c1)" و fill="var(--lg-c2)"). زیر پوستهٔ Liquid همان پالت مایع کیت
+  // اعمال می‌شود؛ در کلاسیک همین دو متغیر روی کانتینر به سبز/کهربایی برند بازنگاشت می‌شوند.
   const donutData = [
     { name: 'فروش', value: salesTotal14 },
     { name: 'وصول', value: colTotal14 },
   ]
+  const classicDonutVars = { '--lg-c1': '#059669', '--lg-c2': '#d97706' } as CSSProperties
 
   return (
     <div className="grid gap-6">
@@ -100,11 +142,14 @@ export default function DashboardView({ user, go }: { user: SessionUserLike; go:
         )}
       </div>
 
-      {/* نمودار دایره‌ای (Donut) — ترکیب فروش و وصول ۱۴ روز اخیر (به‌جای نمودار خطی، هماهنگ با Liquid Glass) */}
-      <div className="rounded-xl border bg-card p-4">
+      {/* نمودار دونات (Donut) — ترکیب فروش و وصول ۱۴ روز اخیر — کانتینر شیشه‌ای .lg-glass.lg-panel */}
+      <div
+        className={lgOn ? 'lg-glass lg-glass--soft lg-panel' : 'rounded-xl border bg-card p-4'}
+        style={lgOn ? undefined : classicDonutVars}
+      >
         <div className="text-sm font-bold mb-3">ترکیب فروش و وصول — ۱۴ روز اخیر</div>
         {salesTotal14 === 0 && colTotal14 === 0 ? (
-          // حالت خالی — زیر پوستهٔ Liquid ساختار حلقهٔ دونات دیده می‌شود؛ در کلاسیک متن سادهٔ قبلی
+          // حالت خالی — حلقهٔ شیشه‌ای دونات با پیام «داده‌ای برای نمایش وجود ندارد»
           lgOn ? (
             <div className="flex flex-col items-center gap-3 py-6" dir="rtl">
               <div className="lg-donut-empty" aria-hidden>
@@ -114,51 +159,70 @@ export default function DashboardView({ user, go }: { user: SessionUserLike; go:
                   <span>۱۴ روز اخیر</span>
                 </span>
               </div>
-              <p className="text-sm text-muted-foreground text-center leading-6">
-                در ۱۴ روز اخیر فروش یا وصولی ثبت نشده است
+              <p className="text-sm font-medium text-muted-foreground text-center leading-6">
+                داده‌ای برای نمایش وجود ندارد
                 <br />
-                <span className="text-xs opacity-80">با ثبت اولین سفارش، ترکیب فروش و وصول اینجا نمایش داده می‌شود</span>
+                <span className="text-xs font-normal opacity-80">
+                  در ۱۴ روز اخیر فروش یا وصولی ثبت نشده — با ثبت اولین سفارش، ترکیب فروش و وصول اینجا زنده می‌شود
+                </span>
               </p>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground text-center py-8">در ۱۴ روز اخیر فروش یا وصولی ثبت نشده است</p>
+            <p className="text-sm text-muted-foreground text-center py-8">داده‌ای برای نمایش وجود ندارد</p>
           )
         ) : (
-          <div className="relative" dir="ltr">
-            <ResponsiveContainer width="100%" height={260}>
-              <PieChart>
-                <Pie
-                  data={donutData}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="46%"
-                  innerRadius="62%"
-                  outerRadius="94%"
-                  paddingAngle={3}
-                  cornerRadius={10}
-                  stroke="none"
-                  startAngle={90}
-                  endAngle={-270}
+          <>
+            <div className="relative" dir="ltr">
+              <ResponsiveContainer width="100%" height={280}>
+                <PieChart>
+                  <Pie
+                    data={donutData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius="62%"
+                    outerRadius="100%"
+                    paddingAngle={3}
+                    cornerRadius={10}
+                    stroke="none"
+                    startAngle={90}
+                    endAngle={-270}
+                  >
+                    <Cell fill="var(--lg-c1)" />
+                    <Cell fill="var(--lg-c2)" />
+                  </Pie>
+                  <Tooltip content={<DonutTooltip glass={lgOn} />} />
+                </PieChart>
+              </ResponsiveContainer>
+              {/* عدد مرکزی دونات — مجموع فروش دوره، دقیقاً در مرکز حلقه (cy=۵۰٪) */}
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center" dir="rtl">
+                <span className="text-xs text-muted-foreground">مجموع فروش</span>
+                <span className="text-base font-bold"><Money rls={salesTotal14} /></span>
+              </div>
+            </div>
+            {/* راهنمای رنگ‌ها — چیپ‌های شیشه‌ای به‌جای Legend پیش‌فرض ری‌چارتس */}
+            <div className="mt-2 flex items-center justify-center gap-3" dir="rtl">
+              {[{ name: 'فروش', color: 'var(--lg-c1)' }, { name: 'وصول', color: 'var(--lg-c2)' }].map(it => (
+                <span
+                  key={it.name}
+                  className={lgOn ? 'lg-chip' : 'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs text-muted-foreground'}
                 >
-                  <Cell fill="#059669" />
-                  <Cell fill="#d97706" />
-                </Pie>
-                <Tooltip formatter={(v: number, name: string) => [`${formatFaNumber(Math.round(v / 10))} تومان`, name]} />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
-            {/* عدد مرکزی دونات — مجموع فروش دوره */}
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none" style={{ paddingBottom: 40 }} dir="rtl">
-              <span className="text-xs text-muted-foreground">مجموع فروش</span>
-              <span className="text-base font-bold"><Money rls={salesTotal14} /></span>
+                  <span
+                    aria-hidden
+                    className="inline-block h-2.5 w-2.5 rounded-full"
+                    style={{ background: it.color, boxShadow: 'inset 0 1px 1px rgba(255,255,255,.7), 0 0 0 1.5px rgba(255,255,255,.85)' }}
+                  />
+                  {it.name}
+                </span>
+              ))}
             </div>
             {colTotal14 > 0 && salesTotal14 > 0 && (
               <p className="text-xs text-muted-foreground text-center mt-1" dir="rtl">
                 نسبت وصول به فروش دوره: <b>{formatFaNumber(clampPct((colTotal14 / salesTotal14) * 100))}٪</b>
               </p>
             )}
-          </div>
+          </>
         )}
       </div>
 
