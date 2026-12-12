@@ -63,7 +63,7 @@ async function main() {
   const costTargets = [40_000_000, 35_000_000, 32_000_000, 30_000_000, 25_000_000, 20_000_000]
   for (let i = 0; i < costTargets.length; i++) {
     const lot = lots[i % lots.length]
-    const cost = lot.costRls > 0 ? lot.costRls : 5_000_000
+    const cost = (lot.costRls ?? 0) > 0 ? (lot.costRls as number) : 5_000_000
     const delta = -Math.max(1, Math.round(costTargets[i] / cost))
     await db.inventoryLedger.create({ data: { productId: lot.productId, warehouseId: lot.warehouseId, lotId: lot.id, movement: 'OUT', physDelta: delta, refType: 'ORDER', note: 'خروج دمو', userId: admin.id, createdAt: at(i + 1, 12) } })
   }

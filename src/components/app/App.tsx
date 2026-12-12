@@ -2,8 +2,8 @@
 // پوسته اپلیکیشن — احراز هویت، ناوبری، اعلان‌ها، جستجوی سراسری
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Bell, Building2, ClipboardList, Droplets, FileClock, Handshake, ImagePlus, LayoutDashboard, LogOut, Map, MessageSquare,
-  Menu, Package, Receipt, RotateCcw, Route, Search, Store, Truck, UserCog, Warehouse, BarChart3, Smartphone, Database, Plug, Bike,
+  Bell, Building2, CalendarClock, CircleDollarSign, ClipboardList, Droplets, FileClock, Handshake, ImagePlus, LayoutDashboard, LogOut, Map, MessageSquare,
+  Menu, Package, Receipt, RotateCcw, Route, Search, Store, TrendingUp, Truck, UserCog, Warehouse, BarChart3, Smartphone, Database, Plug, Bike,
 } from 'lucide-react'
 import { apiFetch, JDate, useApiData, StatusBadge, SiteIdentity, UserAvatar, LogoImg, SITE_CHANGED_EVENT } from './kit'
 import { Button } from '@/components/ui/button'
@@ -32,6 +32,7 @@ import TerritoriesView from './TerritoriesView'
 import AuditView from './AuditView'
 import AdminDataView from './AdminDataView'
 import IntegrationsView from './IntegrationsView'
+import { PnlView, AgingView, PartnerLedgerView } from './FinanceReports'
 import VisitorApp from './VisitorApp'
 import DriverApp from './DriverApp'
 import DeliveriesView from './DeliveriesView'
@@ -52,7 +53,8 @@ export type SessionUser = {
 
 export type ViewKey =
   | 'dashboard' | 'orders' | 'customers' | 'catalog' | 'storefront' | 'inventory' | 'suppliers'
-  | 'finance' | 'returns' | 'visits' | 'reports' | 'messages' | 'users'
+  | 'finance' | 'finance-pnl' | 'finance-aging' | 'finance-partners'
+  | 'returns' | 'visits' | 'reports' | 'messages' | 'users'
   | 'territories' | 'audit' | 'visitor' | 'driver' | 'deliveries' | 'admin-data' | 'integrations'
   | 'partner'
 
@@ -104,6 +106,10 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
     group: 'مالی و تحلیل',
     items: [
       { key: 'finance', label: 'مالی و حساب‌ها', icon: Receipt, perm: 'finance.view', tone: 'emerald' },
+      // گزارش‌های مالی مدیریتی — فاز ۲ (پرامپت کارفرما): سود و زیان / سنین بدهی / تسویه شرکا
+      { key: 'finance-pnl', label: 'سود و زیان', icon: TrendingUp, perm: 'finance.view', tone: 'teal' },
+      { key: 'finance-aging', label: 'سنین بدهی', icon: CalendarClock, perm: 'finance.view', tone: 'amber' },
+      { key: 'finance-partners', label: 'تسویه شرکا', icon: CircleDollarSign, perm: 'finance.view', tone: 'lime' },
       { key: 'reports', label: 'گزارش‌ها', icon: BarChart3, perm: 'reports.view', tone: 'fuchsia' },
     ],
   },
@@ -130,6 +136,9 @@ const VIEW_TITLES: Record<ViewKey, string> = {
   inventory: 'انبار و موجودی',
   suppliers: 'تأمین‌کنندگان',
   finance: 'مالی و حساب‌ها',
+  'finance-pnl': 'گزارش سود و زیان',
+  'finance-aging': 'گزارش سنین بدهی',
+  'finance-partners': 'تسویه شرکا',
   returns: 'مرجوعی کالا',
   visits: 'بازدیدها و حضور',
   reports: 'گزارش‌های تحلیلی',
@@ -354,6 +363,9 @@ export default function App() {
       case 'inventory': return <InventoryView user={user} />
       case 'suppliers': return <SuppliersView user={user} />
       case 'finance': return <FinanceView user={user} />
+      case 'finance-pnl': return <PnlView />
+      case 'finance-aging': return <AgingView />
+      case 'finance-partners': return <PartnerLedgerView />
       case 'returns': return <ReturnsView user={user} />
       case 'visits': return <VisitsView user={user} />
       case 'reports': return <ReportsView />
