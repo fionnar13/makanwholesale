@@ -79,6 +79,8 @@ type DashboardData = {
   awaitingDispatch: number
   lowStock: Array<{ productId: string; name: string; availableBase: number; reorderPoint: number; unit: string }>
   totalAvailableBase: number
+  /** تعداد کالاهای دارای موجودی — مخرج حلقهٔ «سلامت موجودی» */
+  productCount: number
   nearExpiryLots: Array<{ id: string; lotNo: string; product: string; expiresAt: string; remainingBase: number }>
   expiredLots: Array<{ id: string; lotNo: string; product: string; expiresAt: string; remainingBase: number }>
   chart: Array<{ day: string; sales: number; collections: number }>
@@ -101,37 +103,48 @@ export default function DashboardView({ user, go }: { user: SessionUserLike; go:
   const d = data
   const s = d.statusCounts
 
-  /* ── Donut و حلقه‌های درصدی — همهٔ درصدها فقط از دادهٔ واقعی همین پاسخ API محاسبه می‌شوند ── */
+  /* ── حلقه‌های درصدی ۸ کارت بالای داشبورد — هر ۸ حلقه «همیشه» با عدد واقعی پر می‌شوند
+     (حتی با دادهٔ صفر: ۰٪ یا ۱۰۰٪ بر اساس منطق هر شاخص) تا کارت‌ها هرگز ساده نمانند.
+     همهٔ درصدها فقط از دادهٔ واقعی همین پاسخ API محاسبه می‌شوند. ── */
   const salesTotal14 = d.chart.reduce((acc, r) => acc + r.sales, 0)
   const colTotal14 = d.chart.reduce((acc, r) => acc + r.collections, 0)
   const avgDailySales = d.chart.length > 0 ? salesTotal14 / d.chart.length : 0
   const clampPct = (v: number) => Math.max(0, Math.min(100, Math.round(v)))
-  // فروش امروز نسبت به میانگین روزهای اخیر (نمودار واقعی)
-  const pctTodayVsAvg = avgDailySales > 0 ? clampPct((d.salesTodayRls / avgDailySales) * 100) : undefined
-  // خرید ماه نسبت به فروش ماه
-  const pctPurchaseVsSales = d.salesMonthRls > 0 ? clampPct((d.purchaseMonthRls / d.salesMonthRls) * 100) : undefined
-  // حاشیهٔ سود ناخالص از فروش ماه
-  const pctMargin = d.salesMonthRls > 0 ? clampPct((d.grossProfitMonthRls / d.salesMonthRls) * 100) : undefined
-  // وصول امروز نسبت به فروش امروز
-  const pctCollectedToday = d.salesTodayRls > 0 ? clampPct((d.receiptsTodayRls / d.salesTodayRls) * 100) : undefined
-  // بدهی مشتریان نسبت به فروش ماه (میزان ریسک نقدینگی)
-  const pctDebtVsSales = d.salesMonthRls > 0 ? clampPct((d.totalDebtRls / d.salesMonthRls) * 100) : undefined
+  // ۱) فروش امروز نسبت به میانگین روزهای اخیر — بدون میانگین: فروش امروز خودِ معیار است
+  const pctTodayVsAvg = avgDailySales > 0 ? clampPct((d.salesTodayRls / avgDailySales) * 100) : (d.salesTodayRls > 0 ? 100 : 0)
+  // ۲) آهنگ فروش ماه — فروش ماه تقسیم بر آهنگ موردانتظارِ ۱۴ روز اخیر برای روزهای گذشتۀ ماه
+  const daysElapsed = Math.max(1, new Date().getDate())
+  const monthPaceBase = avgDailySales * daysElapsed
+  const pctMonthPace = monthPaceBase > 0 ? clampPct((d.salesMonthRls / monthPaceBase) * 100) : (d.salesMonthRls > 0 ? 100 : 0)
+  // ۳) خرید ماه نسبت به فروش ماه
+  const pctPurchaseVsSales = d.salesMonthRls > 0 ? clampPct((d.purchaseMonthRls / d.salesMonthRls) * 100) : (d.purchaseMonthRls > 0 ? 100 : 0)
+  // ۴) حاشیهٔ سود ناخالص از فروش ماه — بدون فروش: ۰٪
+  const pctMargin = d.salesMonthRls > 0 ? clampPct((d.grossProfitMonthRls / d.salesMonthRls) * 100) : 0
+  // ۵) وصول امروز نسبت به فروش امروز — بدون فروش امروز: فقط دریافت امروز معیار است
+  const pctCollectedToday = d.salesTodayRls > 0 ? clampPct((d.receiptsTodayRls / d.salesTodayRls) * 100) : (d.receiptsTodayRls > 0 ? 100 : 0)
+  // ۶) نسبت بدهی مشتریان به فروش ماه (ریسک نقدینگی) — بدون فروش: بدهیِ موجود یعنی ۱۰۰٪ ریسک
+  const pctDebtVsSales = d.salesMonthRls > 0 ? clampPct((d.totalDebtRls / d.salesMonthRls) * 100) : (d.totalDebtRls > 0 ? 100 : 0)
+  // ۷) سهم سفارش‌های جدید (ثبت‌شده + رزرو) از کل سفارش‌های سیستم
+  const totalOrders = Object.values(s).reduce((acc, n) => acc + n, 0)
+  const pctNewOrders = totalOrders > 0 ? clampPct((d.newOrders / totalOrders) * 100) : 0
+  // ۸) سلامت موجودی — درصد کالاهایی که موجودی‌شان بالای نقطهٔ سفارش است
+  const pctStockHealth = d.productCount > 0 ? clampPct(((d.productCount - Math.min(d.lowStock.length, d.productCount)) / d.productCount) * 100) : 0
   // نمودار خطی: خط فروش با var(--lg-c1) و خط وصول با var(--lg-c2) — زیر پوستهٔ Liquid پالت مایع کیت،
   // در کلاسیک همین دو متغیر روی کانتینر به سبز/کهربایی برند بازنگاشت می‌شوند.
   const classicChartVars = { '--lg-c1': '#059669', '--lg-c2': '#d97706' } as CSSProperties
 
   return (
     <div className="grid gap-6">
-      {/* شاخص‌های اصلی — با حلقهٔ درصد شیشه‌ای (درصدها واقعی و از همین داده‌ها) */}
+      {/* شاخص‌های اصلی — هر ۸ کارت با حلقهٔ درصد شیشه‌ای (.lg-stat--ring کیت کارفرما) */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <StatCard label="فروش امروز (فاکتور شده)" tone="good" value={<Money rls={d.salesTodayRls} />} hint={`${formatFaNumber(d.salesTodayCount)} فاکتور`} pct={pctTodayVsAvg} ringCap="نسبت به میانگین ۱۴ روز اخیر" />
-        <StatCard label="فروش ماه جاری" tone="good" value={<Money rls={d.salesMonthRls} />} hint={`${formatFaNumber(d.salesMonthCount)} فاکتور`} />
+        <StatCard label="فروش ماه جاری" tone="good" value={<Money rls={d.salesMonthRls} />} hint={`${formatFaNumber(d.salesMonthCount)} فاکتور`} pct={pctMonthPace} ringCap="آهنگ ماه در برابر روند اخیر" />
         <StatCard label="خرید ماه جاری" value={<Money rls={d.purchaseMonthRls} />} hint="از تأمین‌کنندگان" pct={pctPurchaseVsSales} ringCap="نسبت به فروش ماه" />
         <StatCard label="سود ناخالص تخمینی ماه" tone={d.grossProfitMonthRls >= 0 ? 'good' : 'bad'} value={<Money rls={d.grossProfitMonthRls} />} hint="بر مبنای بهای تمام‌شده لات‌های خروجی" pct={pctMargin} ringCap="حاشیهٔ سود از فروش ماه" />
         <StatCard label="دریافت امروز" tone="good" value={<Money rls={d.receiptsTodayRls} />} hint={`${formatFaNumber(d.receiptsTodayCount)} دریافت`} pct={pctCollectedToday} ringCap="وصول نسبت به فروش امروز" />
         <StatCard label="بدهی مشتریان (مطالبات)" tone="warn" value={<Money rls={d.totalDebtRls} />} hint={`بستانکاری: ${formatFaNumber(d.totalCreditRls / 10)} تومان`} pct={pctDebtVsSales} ringCap="نسبت بدهی به فروش ماه" />
-        <StatCard label="سفارش‌های جدید" tone={d.newOrders > 0 ? 'warn' : 'default'} value={formatFaNumber(d.newOrders)} hint={`در انتظار اقدام — شامل ثبت‌شده و رزرو`} />
-        <StatCard label="موجودی قابل فروش" value={`${formatFaNumber(d.totalAvailableBase)} پایه`} hint={`${formatFaNumber(d.activeCustomers30d)} مشتری فعال در ۳۰ روز`} />
+        <StatCard label="سفارش‌های جدید" tone={d.newOrders > 0 ? 'warn' : 'default'} value={formatFaNumber(d.newOrders)} hint={`در انتظار اقدام — شامل ثبت‌شده و رزرو`} pct={pctNewOrders} ringCap="سهم از کل سفارش‌ها" />
+        <StatCard label="موجودی قابل فروش" value={`${formatFaNumber(d.totalAvailableBase)} پایه`} hint={`${formatFaNumber(d.activeCustomers30d)} مشتری فعال در ۳۰ روز`} pct={pctStockHealth} ringCap="کالاهای بالای نقطهٔ سفارش" />
       </div>
 
       {/* وضعیت سفارش‌ها */}
