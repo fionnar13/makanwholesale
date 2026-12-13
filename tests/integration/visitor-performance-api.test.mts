@@ -173,20 +173,31 @@ test('خلاصهٔ بازدیدها — شمارش نتایج و نرخ تبدی
 })
 
 test('بازهٔ صریح — خلاصه دقیق، ردیف ویزیتورها و تفکیک شریک', async () => {
+  // بازهٔ صریح — خلاصهٔ «همهٔ بازدیدهای بازه از دیتابیس» محاسبه و با پاسخ API سنجیده می‌شود
+  // (گزارش مدیریتی سراسری است؛ در دیتابیس توسعه ممکن است بازدید دادهٔ نمایشی هم باشد —
+  //  مبنای مقایسه = شمارش مستقیم DB در همان بازه، نه عدد فرضی)
   const now = new Date()
-  const from = new Date(now.getTime() - 9 * DAY).toISOString()
-  const to = new Date(now.getTime() + DAY).toISOString()
-  const r = await callReport(tokenMgr, `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)
+  const from = new Date(now.getTime() - 9 * DAY)
+  const to = new Date(now.getTime() + DAY)
+  const [dbTotal, dbOrdered, dbNoOrder, dbNotPresent, dbPayment] = await Promise.all([
+    db.visit.count({ where: { startedAt: { gte: from, lte: to } } }),
+    db.visit.count({ where: { startedAt: { gte: from, lte: to }, result: 'ORDERED' } }),
+    db.visit.count({ where: { startedAt: { gte: from, lte: to }, result: 'NO_ORDER' } }),
+    db.visit.count({ where: { startedAt: { gte: from, lte: to }, result: 'NOT_PRESENT' } }),
+    db.visit.count({ where: { startedAt: { gte: from, lte: to }, result: 'PAYMENT_COLLECTED' } }),
+  ])
+  const r = await callReport(tokenMgr, `?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`)
   assert.equal(r.status, 200)
   const d = r.body.data!
 
-  // خلاصه — ۶ بازدید داخل بازه، ۲ سفارش‌دار
-  assert.equal(d.summary.totalVisits, 6)
-  assert.equal(d.summary.orderedVisits, 2)
-  assert.equal(d.summary.noOrderVisits, 3)
-  assert.equal(d.summary.notPresentVisits, 1)
-  assert.equal(d.summary.paymentVisits, 0)
-  assert.equal(d.summary.conversionPct, 33)
+  // خلاصه — برابر شمارش مستقل دیتابیس؛ بازدید ۴۰۰ روز پیشِ تست خودش در بازه نیست
+  assert.ok(dbTotal >= 6, 'حداقل ۶ بازدید خودِ تست باید در بازه باشد')
+  assert.equal(d.summary.totalVisits, dbTotal)
+  assert.equal(d.summary.orderedVisits, dbOrdered)
+  assert.equal(d.summary.noOrderVisits, dbNoOrder)
+  assert.equal(d.summary.notPresentVisits, dbNotPresent)
+  assert.equal(d.summary.paymentVisits, dbPayment)
+  assert.equal(d.summary.conversionPct, Math.round((dbOrdered / dbTotal) * 100))
 
   // ردیف ویزیتور الف — ۴ بازدید، ۲ سفارش‌دار، ۵۰٪، ۲ سفارش موثر (لغوشده شمرده نمی‌شود)، ۵م ریل
   const va = d.visitors.find((v: any) => v.name === 'ویزیتور الف تست')

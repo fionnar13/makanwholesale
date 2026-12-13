@@ -15,12 +15,15 @@ async function main() {
   const wh = await db.warehouse.findFirst({ where: { code: 'WH-MAIN' } })
   if (!visitor || !customer || !customer2 || !product || !wh) throw new Error('seed data missing')
 
-  // ── ۱) بازدیدهای ویزیتور — نتایج متفاوت امروز/دیروز ──
+  // ── ۱) بازدیدهای ویزیتور — نتایج متفاوت امروز/دیروز (idempotent — فقط بار اول) ──
   const now = Date.now()
   const day = 86_400_000
-  await db.visit.create({ data: { visitorId: visitor.id, customerId: customer.id, startedAt: new Date(now - 1 * day), endedAt: new Date(now - 1 * day + 1_800_000), result: 'ORDERED', note: 'سفارش رب گوجه‌فرنگی' } })
-  await db.visit.create({ data: { visitorId: visitor.id, customerId: customer2.id, startedAt: new Date(now - 2 * day), endedAt: new Date(now - 2 * day + 900_000), result: 'NO_ORDER', noOrderReason: 'موجودی انبار مشتری پر است' } })
-  await db.visit.create({ data: { visitorId: visitor.id, customerId: customer2.id, startedAt: new Date(now - 3 * day), result: 'NOT_PRESENT' } })
+  const visitExists = await db.visit.findFirst({ where: { visitorId: visitor.id, customerId: customer.id, note: 'سفارش رب گوجه‌فرنگی' } })
+  if (!visitExists) {
+    await db.visit.create({ data: { visitorId: visitor.id, customerId: customer.id, startedAt: new Date(now - 1 * day), endedAt: new Date(now - 1 * day + 1_800_000), result: 'ORDERED', note: 'سفارش رب گوجه‌فرنگی' } })
+    await db.visit.create({ data: { visitorId: visitor.id, customerId: customer2.id, startedAt: new Date(now - 2 * day), endedAt: new Date(now - 2 * day + 900_000), result: 'NO_ORDER', noOrderReason: 'موجودی انبار مشتری پر است' } })
+    await db.visit.create({ data: { visitorId: visitor.id, customerId: customer2.id, startedAt: new Date(now - 3 * day), result: 'NOT_PRESENT' } })
+  }
 
   // ── ۲) سفارش تحویل‌شدهٔ ویزیتور برای سوپرمارکت کاوه + فاکتور قطعی → امتیاز باشگاه ──
   const existing = await db.order.findFirst({ where: { orderNo: 'DEMO-ADV-1' } })
