@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { handler, ok } from '@/lib/api'
 import { requirePerm } from '@/lib/auth'
+import { daysUntilExpiry, expiryUrgency, EXPIRY_WARNING_DAYS } from '@/lib/fefo'
 
 function dayKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -16,7 +17,8 @@ export async function GET(req: NextRequest) {
     const startMonth = new Date(now.getFullYear(), now.getMonth(), 1)
     const d14 = new Date(startToday.getTime() - 13 * 86400000)
     const d30 = new Date(startToday.getTime() - 29 * 86400000)
-    const d60 = new Date(now.getTime() + 60 * 86400000)
+    // افق هشدار انقضا = ۳۰ روز آینده (آستانهٔ WARNING ماژول fefo — فاز انبارداری پیشرفته)
+    const expiryHorizon = new Date(now.getTime() + EXPIRY_WARNING_DAYS * 86400000)
 
     const [todayInv, monthInv, monthPurchase, receiptsToday, statusGroups, balances, nearLots, expiredLots, ledgerGroups, activeOrders, monthOrders, outLedger, inv14, rec14] = await Promise.all([
       db.invoice.aggregate({ where: { issuedAt: { gte: startToday } }, _sum: { totalRls: true }, _count: true }),
@@ -26,7 +28,7 @@ export async function GET(req: NextRequest) {
       db.order.groupBy({ by: ['status'], _count: true }),
       db.inventoryBalance.findMany({ include: { product: { select: { name: true, reorderPointBase: true, baseUnitName: true } } } }),
       db.inventoryLot.findMany({
-        where: { remainingQtyBase: { gt: 0 }, expiresAt: { gte: now, lte: d60 } },
+        where: { remainingQtyBase: { gt: 0 }, expiresAt: { gte: now, lte: expiryHorizon } },
         include: { product: { select: { name: true } } }, orderBy: { expiresAt: 'asc' },
       }),
       db.inventoryLot.findMany({
@@ -114,8 +116,8 @@ export async function GET(req: NextRequest) {
       lowStock,
       totalAvailableBase: totalAvailable,
       productCount,
-      nearExpiryLots: nearLots.map(l => ({ id: l.id, lotNo: l.lotNo, product: l.product.name, expiresAt: l.expiresAt, remainingBase: l.remainingQtyBase })),
-      expiredLots: expiredLots.map(l => ({ id: l.id, lotNo: l.lotNo, product: l.product.name, expiresAt: l.expiresAt, remainingBase: l.remainingQtyBase })),
+      nearExpiryLots: nearLots.map(l => ({ id: l.id, lotNo: l.lotNo, product: l.product.name, expiresAt: l.expiresAt, remainingBase: l.remainingQtyBase, daysLeft: daysUntilExpiry(l.expiresAt, now) ?? 0, urgency: expiryUrgency(l.expiresAt, now) })),
+      expiredLots: expiredLots.map(l => ({ id: l.id, lotNo: l.lotNo, product: l.product.name, expiresAt: l.expiresAt, remainingBase: l.remainingQtyBase, daysLeft: daysUntilExpiry(l.expiresAt, now) ?? 0, urgency: 'EXPIRED' })),
       chart,
       visitorPerf,
     })

@@ -61,6 +61,33 @@ const shortMoney = (v: number) => {
   return formatFaNumber(v)
 }
 
+type LotAlert = DashboardData['nearExpiryLots'][number]
+
+/** ردیف هشدار انقضا — لات منقضی/فوریتی (≤۷ روز) قرمز، نزدیک انقضا (≤۳۰ روز) نارنجی */
+function ExpiryRow({ lot }: { lot: LotAlert }) {
+  const expired = lot.urgency === 'EXPIRED'
+  const critical = lot.urgency === 'CRITICAL'
+  return (
+    <TableRow>
+      <TableCell className="text-sm">
+        <div>{lot.product}</div>
+        <div className="text-[11px] text-muted-foreground" dir="ltr">{lot.lotNo.slice(0, 18)}</div>
+      </TableCell>
+      <TableCell className="text-sm">{formatFaNumber(lot.remainingBase)} پایه</TableCell>
+      <TableCell className="text-xs"><JDate d={lot.expiresAt} /></TableCell>
+      <TableCell>
+        {expired ? (
+          <span className="inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-700">منقضی</span>
+        ) : (
+          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${critical ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}`}>
+            {formatFaNumber(lot.daysLeft)} روز
+          </span>
+        )}
+      </TableCell>
+    </TableRow>
+  )
+}
+
 type DashboardData = {
   salesTodayRls: number
   salesTodayCount: number
@@ -81,8 +108,8 @@ type DashboardData = {
   totalAvailableBase: number
   /** تعداد کالاهای دارای موجودی — مخرج حلقهٔ «سلامت موجودی» */
   productCount: number
-  nearExpiryLots: Array<{ id: string; lotNo: string; product: string; expiresAt: string; remainingBase: number }>
-  expiredLots: Array<{ id: string; lotNo: string; product: string; expiresAt: string; remainingBase: number }>
+  nearExpiryLots: Array<{ id: string; lotNo: string; product: string; expiresAt: string; remainingBase: number; daysLeft: number; urgency: string }>
+  expiredLots: Array<{ id: string; lotNo: string; product: string; expiresAt: string; remainingBase: number; daysLeft: number; urgency: string }>
   chart: Array<{ day: string; sales: number; collections: number }>
   visitorPerf: Array<{ userId: string; name: string; orders: number; totalRls: number }>
 }
@@ -102,6 +129,8 @@ export default function DashboardView({ user, go }: { user: SessionUserLike; go:
 
   const d = data
   const s = d.statusCounts
+  // هشدار انقضا — لات‌های منقضی + ۳۰ روز آینده، مرتب بر اساس کمترین روز باقی‌مانده
+  const alertLots = [...d.expiredLots, ...d.nearExpiryLots].sort((a, b) => a.daysLeft - b.daysLeft)
 
   /* ── حلقه‌های درصدی ۸ کارت بالای داشبورد — هر ۸ حلقه «همیشه» با عدد واقعی پر می‌شوند
      (حتی با دادهٔ صفر: ۰٪ یا ۱۰۰٪ بر اساس منطق هر شاخص) تا کارت‌ها هرگز ساده نمانند.
@@ -229,55 +258,58 @@ export default function DashboardView({ user, go }: { user: SessionUserLike; go:
       </div>
 
       <div className="grid lg:grid-cols-2 gap-4">
-        {/* کم‌موجودی */}
-        <div className="rounded-xl border bg-card overflow-hidden">
-          <div className="flex items-center gap-2 px-4 py-3 border-b">
+        {/* کالاهای زیر نقطهٔ سفارش — فاز انبارداری پیشرفته: پنل شیشه‌ای lg-panel + جدول بافت lg-table */}
+        <div className={lgOn ? 'lg-glass lg-glass--soft lg-panel' : 'rounded-xl border bg-card overflow-hidden'}>
+          <div className="flex items-center gap-2 mb-2">
             <AlertTriangle className="h-4 w-4 text-amber-500" />
-            <span className="text-sm font-bold">کالاهای رو به اتمام</span>
+            <span className="text-sm font-bold">کالاهای زیر نقطه سفارش</span>
             <span className="text-xs text-muted-foreground">({formatFaNumber(d.lowStock.length)} مورد)</span>
           </div>
           {d.lowStock.length === 0 ? (
             <p className="text-xs text-muted-foreground text-center py-6">موجودی همه کالاها بالای نقطه سفارش است</p>
           ) : (
-            <Table>
-              <TableHeader><TableRow><TableHead>کالا</TableHead><TableHead>قابل فروش</TableHead><TableHead>نقطه سفارش</TableHead></TableRow></TableHeader>
-              <TableBody>
-                {d.lowStock.slice(0, 6).map(l => (
-                  <TableRow key={l.productId}>
-                    <TableCell className="text-sm">{l.name}</TableCell>
-                    <TableCell><span className="text-rose-600 font-bold">{formatFaNumber(l.availableBase)}</span> {l.unit}</TableCell>
-                    <TableCell className="text-sm">{formatFaNumber(l.reorderPoint)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <div className="max-h-72 overflow-y-auto">
+              <Table>
+                <TableHeader><TableRow><TableHead>کالا</TableHead><TableHead>قابل فروش</TableHead><TableHead>نقطه سفارش</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {d.lowStock.slice(0, 8).map(l => (
+                    <TableRow key={l.productId}>
+                      <TableCell className="text-sm">{l.name}</TableCell>
+                      <TableCell><span className="text-rose-600 font-bold">{formatFaNumber(l.availableBase)}</span> {l.unit}</TableCell>
+                      <TableCell className="text-sm">{formatFaNumber(l.reorderPoint)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+          {d.lowStock.length > 8 && (
+            <p className="text-[11px] text-muted-foreground mt-2">و {formatFaNumber(d.lowStock.length - 8)} مورد دیگر…</p>
           )}
         </div>
 
-        {/* انقضا */}
-        <div className="rounded-xl border bg-card overflow-hidden">
-          <div className="flex items-center gap-2 px-4 py-3 border-b">
+        {/* کالاهای نزدیک انقضا — افق ۳۰ روز (WARNING) با شدت CRITICAL ۷ روز؛ لات منقضی قرمز */}
+        <div className={lgOn ? 'lg-glass lg-glass--soft lg-panel' : 'rounded-xl border bg-card overflow-hidden'}>
+          <div className="flex items-center gap-2 mb-2">
             <AlertTriangle className="h-4 w-4 text-orange-500" />
-            <span className="text-sm font-bold">نزدیک انقضا / منقضی</span>
-            <span className="text-xs text-muted-foreground">({formatFaNumber(d.nearExpiryLots.length + d.expiredLots.length)} بچ)</span>
+            <span className="text-sm font-bold">کالاهای نزدیک انقضا</span>
+            <span className="text-xs text-muted-foreground">(۳۰ روز آینده — {formatFaNumber(alertLots.length)} بچ)</span>
           </div>
-          <div className="max-h-56 overflow-y-auto p-2 text-xs">
-            {d.expiredLots.map(l => (
-              <div key={l.id} className="flex items-center justify-between rounded-lg bg-rose-50 border border-rose-100 px-2.5 py-2 mb-1.5">
-                <span>{l.product} — بچ <span dir="ltr">{l.lotNo.slice(0, 18)}</span></span>
-                <span className="text-rose-700 font-bold">منقضی! {formatFaNumber(l.remainingBase)} پایه</span>
-              </div>
-            ))}
-            {d.nearExpiryLots.slice(0, 5).map(l => (
-              <div key={l.id} className="flex items-center justify-between rounded-lg bg-amber-50 border border-amber-100 px-2.5 py-2 mb-1.5">
-                <span>{l.product} — بچ <span dir="ltr">{l.lotNo.slice(0, 18)}</span></span>
-                <span className="text-amber-700">انقضا: <JDate d={l.expiresAt} /> — {formatFaNumber(l.remainingBase)} پایه</span>
-              </div>
-            ))}
-            {d.expiredLots.length === 0 && d.nearExpiryLots.length === 0 && (
-              <p className="text-muted-foreground text-center py-6">بچی در وضعیت هشدار نیست</p>
-            )}
-          </div>
+          {alertLots.length === 0 ? (
+            <p className="text-xs text-muted-foreground text-center py-6">بچی در بازه هشدار انقضا نیست</p>
+          ) : (
+            <div className="max-h-72 overflow-y-auto">
+              <Table>
+                <TableHeader><TableRow><TableHead>کالا / بچ</TableHead><TableHead>موجودی</TableHead><TableHead>انقضا</TableHead><TableHead>روز مانده</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {alertLots.slice(0, 8).map(l => <ExpiryRow key={l.id} lot={l} />)}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+          {alertLots.length > 8 && (
+            <p className="text-[11px] text-muted-foreground mt-2">و {formatFaNumber(alertLots.length - 8)} بچ دیگر…</p>
+          )}
         </div>
       </div>
 

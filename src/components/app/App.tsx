@@ -368,7 +368,7 @@ export default function App() {
       case 'finance-partners': return <PartnerLedgerView />
       case 'returns': return <ReturnsView user={user} />
       case 'visits': return <VisitsView user={user} />
-      case 'reports': return <ReportsView />
+      case 'reports': return <ReportsView user={user} />
       case 'messages': return <MessagesView user={user} />
       case 'users': return <UsersView user={user} />
       case 'territories': return <TerritoriesView user={user} />
