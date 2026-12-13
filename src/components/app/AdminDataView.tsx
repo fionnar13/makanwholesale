@@ -6,6 +6,7 @@ import { apiFetch, apiUpload, optimizeImageBeforeUpload, useApiData, DataTable, 
 import type { SessionUserLike, ViewKeyLike } from './types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DatePicker } from '@/components/ui/date-picker'
 import { Textarea } from '@/components/ui/textarea'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
@@ -13,7 +14,7 @@ import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Tags, BadgeCheck, Warehouse, Users, Images, Settings2, Handshake, BadgeDollarSign, Calculator, ReceiptText } from 'lucide-react'
+import { Tags, BadgeCheck, Warehouse, Users, Images, Settings2, Handshake, BadgeDollarSign, Calculator, ReceiptText, FileUp } from 'lucide-react'
 import { Plus, RefreshCw, Lock, Pencil, Trash2, ArrowUpRight, ImagePlus, Globe, Loader2, LayoutPanelTop, ChevronUp, ChevronDown, KeyRound, LogIn, Smartphone } from 'lucide-react'
 import { Slider } from '@/components/ui/slider'
 import { toast } from 'sonner'
@@ -21,6 +22,7 @@ import { PartnersTab } from './PartnerReportView'
 import CommissionsView from './CommissionsView'
 import CommissionRulesView from './CommissionRulesView'
 import ExpensesView from './ExpensesView'
+import DataImportTab from './DataImportTab'
 
 type TableStat = { key: string; label: string; count: number; hint: string; view: string | null }
 type OverviewData = { tables: TableStat[] }
@@ -42,6 +44,12 @@ export default function AdminDataView({ user, go }: { user: SessionUserLike; go:
   const canCommissions = user.permissions.includes('commissions.view.all')
   const canRules = user.permissions.includes('commissions.manage')
   const canExpenses = user.permissions.includes('finance.expenses.view')
+  // تب ورود داده (Excel) — پرامپت فاز ۱: با مجوز هر یک از موجودیت‌ها دیده می‌شود؛
+  // خود API هم per-entity گیت می‌خورد (products.manage / customers.manage / inventory.receive)
+  const canImport = canUsers
+    || user.permissions.includes('products.manage')
+    || user.permissions.includes('customers.manage')
+    || user.permissions.includes('inventory.receive')
   const defaultTab = canUsers
     ? 'overview'
     : canPartners ? 'partners' : canCommissions ? 'commissions' : canExpenses ? 'expenses' : canRules ? 'rules' : 'overview'
@@ -67,6 +75,7 @@ export default function AdminDataView({ user, go }: { user: SessionUserLike; go:
             <TabsTrigger value="brands" className="gap-1.5"><BadgeCheck className="h-3.5 w-3.5" /> برندها</TabsTrigger>
             <TabsTrigger value="warehouses" className="gap-1.5"><Warehouse className="h-3.5 w-3.5" /> انبارها</TabsTrigger>
             <TabsTrigger value="employees" className="gap-1.5"><Users className="h-3.5 w-3.5" /> کارمندان</TabsTrigger>
+            <TabsTrigger value="import" className="gap-1.5"><FileUp className="h-3.5 w-3.5" /> ورود داده (Excel)</TabsTrigger>
             <TabsTrigger value="site" className="gap-1.5"><Globe className="h-3.5 w-3.5" /> وب‌سایت</TabsTrigger>
             <TabsTrigger value="banners" className="gap-1.5"><Images className="h-3.5 w-3.5" /> بنرهای فروشگاه</TabsTrigger>
             <TabsTrigger value="google" className="gap-1.5"><KeyRound className="h-3.5 w-3.5" /> ورود با گوگل</TabsTrigger>
@@ -100,6 +109,9 @@ export default function AdminDataView({ user, go }: { user: SessionUserLike; go:
           <TabsContent value="brands" className="mt-4"><BrandsTab /></TabsContent>
           <TabsContent value="warehouses" className="mt-4"><WarehousesTab /></TabsContent>
           <TabsContent value="employees" className="mt-4"><EmployeesTab /></TabsContent>
+          {canImport && (
+            <TabsContent value="import" className="mt-4"><DataImportTab user={user} /></TabsContent>
+          )}
           <TabsContent value="site" className="mt-4"><SiteSettingsTab /></TabsContent>
           <TabsContent value="banners" className="mt-4"><BannersTab /></TabsContent>
           <TabsContent value="google" className="mt-4"><GoogleLoginTab /></TabsContent>
@@ -751,7 +763,7 @@ function EmployeeDialog({ open, editing, onClose, onDone }: {
           <Field label="نام کامل" required><Input value={form.fullName} onChange={e => setForm(f => ({ ...f, fullName: e.target.value }))} /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="موبایل"><Input dir="ltr" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} /></Field>
-            <Field label="تاریخ استخدام"><Input dir="ltr" type="date" value={form.hireDate} onChange={e => setForm(f => ({ ...f, hireDate: e.target.value }))} /></Field>
+            <Field label="تاریخ استخدام"><DatePicker className="w-full" value={form.hireDate} onChange={v => setForm(f => ({ ...f, hireDate: v }))} /></Field>
           </div>
           <Field label="سمت"><Input value={form.position} onChange={e => setForm(f => ({ ...f, position: e.target.value }))} /></Field>
           <Field label="اتصال به حساب کاربری (اختیاری)">

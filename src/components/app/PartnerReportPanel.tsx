@@ -12,7 +12,7 @@ import { useApiData, DataTable, Money, JDate, StatCard, ErrorState, Spinner, Emp
 import { formatFaNumber, DISPOSITION_LABELS } from '@/lib/format'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Input } from '@/components/ui/input'
+import { DatePicker } from '@/components/ui/date-picker'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
@@ -152,8 +152,8 @@ export function PartnerReportPanel({ base }: { base: string }) {
     <div>
       {/* نوار ابزار — بازهٔ تاریخ + افق انقضا + به‌روزرسانی + خروجی‌ها */}
       <div className="flex flex-wrap items-center gap-2 mb-4">
-        <Input type="date" className="w-36 h-9 text-xs" value={from} onChange={e => setFrom(e.target.value)} aria-label="از تاریخ" />
-        <Input type="date" className="w-36 h-9 text-xs" value={to} onChange={e => setTo(e.target.value)} aria-label="تا تاریخ" />
+        <DatePicker size="md" className="w-36" value={from} onChange={setFrom} ariaLabel="از تاریخ" />
+        <DatePicker size="md" className="w-36" value={to} onChange={setTo} ariaLabel="تا تاریخ" />
         <Select value={horizon} onValueChange={setHorizon}>
           <SelectTrigger className="w-40 h-9 text-xs" aria-label="افق انقضا"><SelectValue /></SelectTrigger>
           <SelectContent>

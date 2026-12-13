@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { apiFetch, useApiData, JDate, LoadingRows, EmptyState, formatFaNumber } from './kit'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DatePicker } from '@/components/ui/date-picker'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
@@ -195,11 +196,11 @@ export default function CommissionRulesView() {
             </div>
             <div>
               <label className="text-[11px] text-muted-foreground block mb-1">اعمال از تاریخ</label>
-              <Input type="date" value={form.effectiveFrom} onChange={e => setForm(f => ({ ...f, effectiveFrom: e.target.value }))} className="h-8 text-xs" />
+              <DatePicker size="sm" className="w-full" value={form.effectiveFrom} onChange={v => setForm(f => ({ ...f, effectiveFrom: v }))} ariaLabel="اعمال از تاریخ" />
             </div>
             <div>
               <label className="text-[11px] text-muted-foreground block mb-1">اعمال تا تاریخ (خالی = بدون انقضا)</label>
-              <Input type="date" value={form.effectiveTo} onChange={e => setForm(f => ({ ...f, effectiveTo: e.target.value }))} className="h-8 text-xs" />
+              <DatePicker size="sm" className="w-full" value={form.effectiveTo} onChange={v => setForm(f => ({ ...f, effectiveTo: v }))} ariaLabel="اعمال تا تاریخ" />
             </div>
           </div>
           <div className="flex gap-2 justify-end mt-2">

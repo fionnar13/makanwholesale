@@ -273,6 +273,7 @@ model Product {
   minOrderQtyBase  Int       @default(1)
   orderMultipleBase Int      @default(1)
   reorderPointBase Int       @default(20) // نقطه سفارش برای هشدار کم‌موجودی
+  purchasePriceRls Int?      // قیمت خرید پیش‌فرض (ریال) — ستون اکسل ورود داده؛ مبنای costRls لات‌های ورود اولیه
   isActive         Boolean   @default(true)
   isDemo           Boolean   @default(false)
   createdAt        DateTime  @default(now())
