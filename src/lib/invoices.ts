@@ -16,6 +16,7 @@ import { Prisma, PrismaClient } from '@prisma/client'
 import { ApiError } from '@/lib/api'
 import { nextMonthlyNumber } from '@/lib/numbering'
 import { isOnSpotPayment } from '@/lib/delivery-shared'
+import { applyLoyalty } from '@/lib/loyalty'
 
 type Tx = Prisma.TransactionClient | PrismaClient
 
@@ -145,7 +146,10 @@ export async function ensureInvoice(
         status: plan.status,
       },
     })
-    if (plan.ledger) await writeInvoiceLedger(tx, order, invoice, opts?.userId)
+    if (plan.ledger) {
+      await writeInvoiceLedger(tx, order, invoice, opts?.userId)
+      await accrueLoyalty(tx, order)
+    }
     return { invoice, plan, created: true }
   }
 
@@ -155,8 +159,30 @@ export async function ensureInvoice(
     where: { id: existing.id },
     data: { status: plan.status, totalRls: order.totalRls },
   })
-  if (plan.ledger) await writeInvoiceLedger(tx, order, invoice, opts?.userId)
+  if (plan.ledger) {
+    await writeInvoiceLedger(tx, order, invoice, opts?.userId)
+    await accrueLoyalty(tx, order)
+  }
   return { invoice, plan, created: false }
+}
+
+/**
+ * شارژ امتیاز باشگاه مشتریان — فقط در صدور قطعی (plan.ledger = true) درون همان تراکنش.
+ * مسیر keep هرگز اینجا نمی‌رسد پس هرگز دوگانه شارژ نمی‌شود؛
+ * امتیاز = floor(مبلغ سفارش ÷ ۱٬۰۰۰٬۰۰۰ ریال) و سطح از آستانه‌های lib/loyalty.ts.
+ * داخل تراکنش است: اگر شارژ امتیاز شکست بخورد، صدور فاکتور و سند مالی هم Rollback می‌شود (اتمیک کامل).
+ */
+async function accrueLoyalty(tx: Tx, order: { customerId: string; totalRls: number }) {
+  const customer = await tx.customer.findUnique({
+    where: { id: order.customerId },
+    select: { loyaltyPoints: true },
+  })
+  if (!customer) return // مشتری حذف‌شده — فاکتور مهم‌تر است
+  const res = applyLoyalty(customer.loyaltyPoints, order.totalRls)
+  await tx.customer.update({
+    where: { id: order.customerId },
+    data: { loyaltyPoints: res.points, clubTier: res.tier },
+  })
 }
 
 void Prisma

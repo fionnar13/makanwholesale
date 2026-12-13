@@ -20,6 +20,8 @@ export async function GET(req: NextRequest) {
     const user = await requirePerm(req, 'customers.view')
     const url = new URL(req.url)
     const q = url.searchParams.get('q')?.trim()
+    // فیلتر سطح باشگاه مشتریان — فاز تکمیل مشتریان (BRONZE | SILVER | GOLD)
+    const tier = url.searchParams.get('tier')?.trim()
     const isManager = user.permissions.includes('customers.manage')
 
     const customers = await db.customer.findMany({
@@ -27,6 +29,7 @@ export async function GET(req: NextRequest) {
         // ویزیتور فقط مشتریان مرتبط به خودش را می‌بیند؛ مدیر به همه دسترسی دارد
         ...(isManager ? {} : mineCustomerWhere(user.id)),
         ...(q ? { OR: [{ shopName: { contains: q } }, { code: { contains: q } }, { phone: { contains: q } }, { ownerName: { contains: q } }] } : {}),
+        ...(tier ? { clubTier: tier } : {}),
       },
       include: {
         territory: { select: { name: true } },
@@ -44,6 +47,8 @@ export async function GET(req: NextRequest) {
         ownerName: c.ownerName, phone: c.phone, address: c.address,
         creditLimitRls: c.creditLimitRls, creditDays: c.creditDays,
         status: c.status, isDemo: c.isDemo, salesRepId: c.salesRepId,
+        // باشگاه مشتریان — امتیاز انباشته و سطح فعلی
+        loyaltyPoints: c.loyaltyPoints, clubTier: c.clubTier,
         territory: c.territory?.name ?? null,
         branchesCount: c._count.branches, ordersCount: c._count.orders,
         balanceRls, remainingCreditRls: c.creditLimitRls - balanceRls,

@@ -4,6 +4,7 @@
 import { Prisma, PrismaClient } from '@prisma/client'
 import { ApiError } from '@/lib/api'
 import { nextNumber } from '@/lib/numbering'
+import { allocateFefo, type FefoLot } from '@/lib/fefo'
 
 type Tx = Prisma.TransactionClient
 
@@ -99,20 +100,23 @@ export async function issueStockFEFO(
   ref: { refType: string; refId: string; userId?: string | null; note?: string },
 ) {
   for (const it of items) {
-    let remaining = it.qtyBase
+    // انتخاب لات با تابع خالص fefo.ts — سیاست فروش: لات منقضی هم کاندید است
+    // (رفتار تاریخی فروش دست‌نخورده؛ سیاست excludeExpired فقط در انتقال بین انبارها)
     const lots = await tx.inventoryLot.findMany({
       where: { productId: it.productId, warehouseId: it.warehouseId, remainingQtyBase: { gt: 0 } },
       orderBy: [{ expiresAt: 'asc' }, { createdAt: 'asc' }],
     })
-    for (const lot of lots) {
-      if (remaining <= 0) break
-      const take = Math.min(lot.remainingQtyBase, remaining)
-      if (take <= 0) continue
+    const split = allocateFefo(lots, it.qtyBase, new Date())
+    if (split.shortfallBase > 0) {
+      throw new ApiError(409, 'PHYSICAL_SHORTAGE',
+        `موجودی فیزیکی برای خروج کافی نیست (کمبود: ${split.shortfallBase} واحد پایه)`,
+        { productId: it.productId, shortageBase: split.shortfallBase })
+    }
+    for (const { lot, takeQtyBase: take } of split.allocations) {
       await tx.inventoryLot.update({
         where: { id: lot.id },
         data: { remainingQtyBase: { decrement: take } },
       })
-      remaining -= take
       await tx.inventoryLedger.create({
         data: {
           productId: it.productId, warehouseId: it.warehouseId, lotId: lot.id,
@@ -121,11 +125,6 @@ export async function issueStockFEFO(
           userId: ref.userId ?? null, note: ref.note ?? `خروج FEFO بچ ${lot.lotNo}`,
         },
       })
-    }
-    if (remaining > 0) {
-      throw new ApiError(409, 'PHYSICAL_SHORTAGE',
-        `موجودی فیزیکی برای خروج کافی نیست (کمبود: ${remaining} واحد پایه)`,
-        { productId: it.productId, shortageBase: remaining })
     }
     // کاهش موجودی فیزیکی و رزرو به‌اندازه خروج
     const updated = await tx.$executeRaw`
@@ -222,17 +221,8 @@ export async function adjustStock(
 
 // ─── انتقال بین انبارها — فاز ۳ بخش C ───
 
-// ورودی خالص لات برای تقسیم FEFO (بدون تایپ Prisma — تست hermetic)
-export type FefoLotInput = {
-  id: string
-  lotNo: string
-  remainingQtyBase: number
-  expiresAt: Date | null
-  createdAt: Date
-  producedAt?: Date | null
-  costRls?: number | null
-  supplierId?: string | null
-}
+// ورودی خالص لات — از این پس همان تایپ ماژول خالص fefo.ts است (تک‌منبع حقیقت)
+export type FefoLotInput = FefoLot
 
 export type FefoAllocation = { lot: FefoLotInput; takeQtyBase: number }
 
@@ -245,32 +235,13 @@ export type FefoSplitResult = {
 /**
  * تقسیم FEFO برای انتقال بین انبارها — تصمیم تأییدشدهٔ کارفرما: لات منقضی (expiresAt < now)
  * کاندید انتقال نیست؛ اگر کمبود فقط به‌خاطر لات‌های منقضی باشد، caller خطای EXPIRED_LOT می‌دهد،
- * وگرنه INSUFFICIENT_STOCK. ترتیب دقیقاً مطابق issueStockFEFO: انقضای نزدیک‌تر اول، لات بی‌انقضا
- * در انتها (NULLS LAST)، هم‌انقضا قدیمی‌ترِ createdAt اول.
+ * وگرنه INSUFFICIENT_STOCK. از این پس واگذار به allocateFefo ماژول fefo.ts با
+ * سیاست excludeExpired: true — ترتیب و خروجی با پیاده‌سازی پیشین یکسان است:
+ * انقضای نزدیک‌تر اول، لات بی‌انقضا در انتها (NULLS LAST)، هم‌انقضا قدیمی‌ترِ createdAt اول.
  * خالص و بدون I/O — فقط عدد برمی‌گرداند؛ تصمیم خطا با caller است.
  */
 export function splitFefo(lots: FefoLotInput[], qtyBase: number, now: Date): FefoSplitResult {
-  const eligible = lots
-    .filter(l => l.remainingQtyBase > 0 && (!l.expiresAt || l.expiresAt.getTime() >= now.getTime()))
-    .sort((a, b) => {
-      const ae = a.expiresAt ? a.expiresAt.getTime() : Infinity
-      const be = b.expiresAt ? b.expiresAt.getTime() : Infinity
-      if (ae !== be) return ae - be
-      return a.createdAt.getTime() - b.createdAt.getTime()
-    })
-  const expiredRemainingBase = lots
-    .filter(l => l.remainingQtyBase > 0 && l.expiresAt && l.expiresAt.getTime() < now.getTime())
-    .reduce((s, l) => s + l.remainingQtyBase, 0)
-
-  const allocations: FefoAllocation[] = []
-  let remaining = qtyBase
-  for (const lot of eligible) {
-    if (remaining <= 0) break
-    const take = Math.min(lot.remainingQtyBase, remaining)
-    allocations.push({ lot, takeQtyBase: take })
-    remaining -= take
-  }
-  return { allocations, shortfallBase: Math.max(remaining, 0), expiredRemainingBase }
+  return allocateFefo(lots, qtyBase, now, { excludeExpired: true })
 }
 
 /**
