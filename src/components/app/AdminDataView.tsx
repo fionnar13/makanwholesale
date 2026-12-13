@@ -6,6 +6,7 @@ import { apiFetch, apiUpload, optimizeImageBeforeUpload, useApiData, DataTable, 
 import type { SessionUserLike, ViewKeyLike } from './types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DatePicker } from '@/components/ui/date-picker'
 import { Textarea } from '@/components/ui/textarea'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
@@ -762,7 +763,7 @@ function EmployeeDialog({ open, editing, onClose, onDone }: {
           <Field label="نام کامل" required><Input value={form.fullName} onChange={e => setForm(f => ({ ...f, fullName: e.target.value }))} /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="موبایل"><Input dir="ltr" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} /></Field>
-            <Field label="تاریخ استخدام"><Input dir="ltr" type="date" value={form.hireDate} onChange={e => setForm(f => ({ ...f, hireDate: e.target.value }))} /></Field>
+            <Field label="تاریخ استخدام"><DatePicker className="w-full" value={form.hireDate} onChange={v => setForm(f => ({ ...f, hireDate: v }))} /></Field>
           </div>
           <Field label="سمت"><Input value={form.position} onChange={e => setForm(f => ({ ...f, position: e.target.value }))} /></Field>
           <Field label="اتصال به حساب کاربری (اختیاری)">

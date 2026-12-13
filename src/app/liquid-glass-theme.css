@@ -500,7 +500,179 @@ html[data-lg="on"] .lg-donut-empty__label b{
   /* کارت‌های KPI حلقه‌دار — چیدمان ستونی از کیت (§2.2b) خودش موبایل را هندل می‌کند */
 }
 
-/* احترام به کاهش حرکت — تصاویر صحنه ثابت‌اند و انیمیشنی ندارند؛ فقط محض اطمینان */
+/* ─── §۱۵ تقویم شمسی — DatePicker شیشه‌ای (ui/date-picker.tsx) ─── */
+/* جعبهٔ ورودی — قالب .lg-input-box کیت؛ فقط جهت متن و جای آیکن تنظیم می‌شود */
+html[data-lg="on"] .lg-datepicker-wrap{
+  position:relative;
+  display:inline-block;
+  vertical-align:middle;
+  max-width:100%;
+}
+html[data-lg="on"] .lg-datepicker-wrap .rmdp-container.lg-input-box{
+  /* react-element-popper روی کانتینر استایل درون‌خطی display:inline-block;height:max-content می‌گذارد — با !important خنثی می‌شود */
+  display:flex !important;
+  height:40px !important;
+  width:100%;
+  padding-left:36px; /* جای آیکن تقویم (RTL — آیکن سمت چپ) */
+  cursor:pointer;
+}
+html[data-lg="on"] .lg-datepicker-wrap .rmdp-container.lg-input-box--sm{ height:32px !important; padding-left:32px; }
+html[data-lg="on"] .lg-datepicker-wrap .rmdp-container.lg-input-box--md{ height:36px !important; }
+html[data-lg="on"] .lg-datepicker-wrap .rmdp-container .lg-datepicker-input{
+  direction:ltr;
+  text-align:center;
+  cursor:pointer;
+  font-variant-numeric:normal;
+}
+html[data-lg="on"] .lg-datepicker__icon{
+  position:absolute;
+  left:11px;
+  top:50%;
+  transform:translateY(-50%);
+  width:17px;
+  height:17px;
+  color:var(--lg-ink);
+  stroke-width:2.2;
+  pointer-events:none;
+  opacity:.8;
+}
+html[data-lg="on"] .lg-datepicker-wrap .lg-input-box--sm + .lg-datepicker__icon{ left:9px; width:15px; height:15px; }
+html[data-lg="on"] .lg-datepicker-wrap .rmdp-container.is-invalid{ box-shadow:var(--lg-shadow-in),0 0 0 1px rgba(224,69,109,.65),0 0 0 4px rgba(224,69,109,.14); }
+
+/* تقویم بازشده — قالب .lg-glass/.lg-panel کیت؛ روی استایل پیش‌فرض rmdp (تزریق‌شده در زمان اجرا) اولویت دارد */
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker{
+  direction:rtl;
+  padding:12px;
+  font-variant-numeric:normal;
+}
+/* سقف عرض در موبایل ۳۷۵px — تقویم هرگز از صفحه بیرون نمی‌زند */
+@media (max-width:639px){
+  html[data-lg="on"] .rmdp-wrapper.lg-datepicker{
+    max-width:min(94vw,320px);
+    padding:10px;
+  }
+  html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-day,
+  html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-week-day{ height:30px; width:30px; font-size:12px; }
+}
+
+/* سرستون — نام ماه/سال فارسی (فروردین ۱۴۰۵) */
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-header{ padding:2px 0 4px; }
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-header-values{
+  color:var(--lg-ink);
+  font-weight:800;
+  font-size:14.5px;
+  text-shadow:0 1px 0 rgba(255,255,255,.8);
+}
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-header-values span{ cursor:pointer; transition:color .15s; }
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-header-values span:hover{ color:var(--lg-c1); }
+
+/* دکمه‌های ناوبری ماه/سال — دکمهٔ گرد شیشه‌ای هم‌خانوادهٔ lg-btn--ghost */
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-arrow-container{
+  background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(238,240,252,.78));
+  box-shadow:inset 0 0 0 1.5px #fff,0 0 0 1px rgba(170,175,220,.55),0 4px 9px -4px rgba(110,115,190,.4);
+  border-radius:10px;
+  transition:transform .18s var(--lg-spring, ease),box-shadow .2s,filter .2s;
+}
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-arrow-container:hover{
+  background:linear-gradient(180deg,#fff,rgba(228,232,252,.9));
+  background-color:transparent;
+  box-shadow:inset 0 0 0 1.5px #fff,0 0 0 1px rgba(140,155,230,.7),0 6px 12px -5px rgba(110,115,190,.5);
+  transform:translateY(-1px);
+}
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-arrow-container:active{ transform:translateY(1px) scale(.96); }
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-arrow{ border-color:var(--lg-ink); opacity:.75; }
+
+/* نام روزهای هفته (ش ی د س چ پ ج) */
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-week-day{
+  color:var(--lg-ink-3);
+  font-size:11.5px;
+  font-weight:800;
+}
+
+/* خانه‌های روز */
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-day,
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-ym .rmdp-day{ font-size:13px; font-weight:600; color:var(--lg-ink); }
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-day span,
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-ym .rmdp-day span{
+  border-radius:10px;
+  transition:background .15s,box-shadow .15s,color .15s;
+}
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-day:not(.rmdp-disabled):not(.rmdp-day-hidden) span:hover{
+  background:rgba(255,255,255,.62);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.95),0 0 0 1px rgba(160,168,220,.4);
+  color:var(--lg-ink);
+}
+/* امروز — حلقهٔ آبی Liquid Glass (بدون پس‌زمینهٔ توپر پیش‌فرض) */
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-day.rmdp-today span{
+  background:color-mix(in oklab,var(--lg-c1) 14%,rgba(255,255,255,.4));
+  box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--lg-c1) 65%,#fff);
+  color:var(--lg-c1);
+  font-weight:800;
+}
+/* روز انتخاب‌شده — دکمهٔ اصلی شیشه‌ای (var(--lg-p1..p5)) */
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-day.rmdp-selected span:not(.highlight){
+  color:#fff;
+  font-weight:800;
+  text-shadow:0 1px 2px var(--lg-p-text-shadow);
+  background:linear-gradient(180deg,var(--lg-p1) 0%,var(--lg-p2) 38%,var(--lg-p3) 62%,var(--lg-p4) 86%,var(--lg-p5) 100%);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.7),inset 0 -3px 5px var(--lg-p-inner),0 0 0 2px rgba(255,255,255,.85),0 4px 10px -4px var(--lg-p-glow);
+}
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-disabled{ color:var(--lg-ink-3); opacity:.4; }
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-day.rmdp-range span{
+  background:color-mix(in oklab,var(--lg-c1) 22%,rgba(255,255,255,.5));
+  color:var(--lg-ink);
+}
+
+/* لایهٔ انتخاب ماه/سال — شیشه‌ای به‌جای سفید توپر */
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-month-picker,
+html[data-lg="on"] .rmdp-wrapper.lg-datepicker .rmdp-year-picker{
+  background:var(--lg-glass-soft);
+  -webkit-backdrop-filter:var(--lg-glass-blur);
+  backdrop-filter:var(--lg-glass-blur);
+  border-radius:var(--lg-r-sm);
+}
+
+/* نوار پایین — دکمهٔ «امروز» و «پاک کردن» استایل lg-btn */
+html[data-lg="on"] .lg-datepicker__footer{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-top:10px;
+  padding-top:10px;
+  border-top:1px solid var(--lg-line);
+}
+html[data-lg="on"] .lg-datepicker__btn{
+  flex:1;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  height:30px;
+  padding:0 12px;
+  border:0;
+  border-radius:10px;
+  font:inherit;
+  font-size:12.5px;
+  font-weight:500;
+  color:#fff;
+  text-shadow:0 1px 2px var(--lg-p-text-shadow);
+  cursor:pointer;
+  white-space:nowrap;
+  background:linear-gradient(180deg,var(--lg-p1) 0%,var(--lg-p2) 38%,var(--lg-p3) 62%,var(--lg-p4) 86%,var(--lg-p5) 100%);
+  box-shadow:inset 0 0 0 1.5px var(--lg-p-ring),inset 0 2px 1px rgba(255,255,255,.75),inset 0 -3px 5px var(--lg-p-inner),0 0 0 2px rgba(255,255,255,.85),0 4px 10px -4px var(--lg-p-glow);
+  transition:transform .18s var(--lg-spring, ease),filter .2s;
+}
+html[data-lg="on"] .lg-datepicker__btn:hover{ transform:translateY(-1px); filter:brightness(1.05); }
+html[data-lg="on"] .lg-datepicker__btn:active{ transform:translateY(1px) scale(.97); }
+html[data-lg="on"] .lg-datepicker__btn--ghost{
+  color:var(--lg-ink);
+  font-weight:450;
+  text-shadow:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(240,240,250,.7) 60%,rgba(232,234,250,.85));
+  box-shadow:inset 0 0 0 1.5px #fff,0 0 0 1px rgba(170,175,220,.55),0 4px 10px -6px rgba(110,115,190,.35);
+}
+
+/* ─── احترام به کاهش حرکت — تصاویر صحنه ثابت‌اند و انیمیشنی ندارند؛ فقط محض اطمینان ─── */
 @media (prefers-reduced-motion: reduce){
   html[data-lg="on"] body::before{ opacity:.85; }
 }

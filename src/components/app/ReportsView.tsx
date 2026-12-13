@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useApiData, DataTable, Money, JDate, PageHeader, StatCard, formatFaNumber, Spinner } from './kit'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Input } from '@/components/ui/input'
+import { DatePicker } from '@/components/ui/date-picker'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
@@ -59,8 +59,8 @@ export default function ReportsView() {
                 <SelectItem value="territory">به تفکیک منطقه</SelectItem>
               </SelectContent>
             </Select>
-            <Input type="date" className="w-40" value={from} onChange={e => setFrom(e.target.value)} aria-label="از تاریخ" />
-            <Input type="date" className="w-40" value={to} onChange={e => setTo(e.target.value)} aria-label="تا تاریخ" />
+            <DatePicker className="w-40" value={from} onChange={setFrom} ariaLabel="از تاریخ" />
+            <DatePicker className="w-40" value={to} onChange={setTo} ariaLabel="تا تاریخ" />
           </div>
           <SalesReport qs={qs} groupBy={groupBy} />
         </TabsContent>

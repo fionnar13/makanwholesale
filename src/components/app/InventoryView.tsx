@@ -5,6 +5,7 @@ import { apiFetch, useApiData, DataTable, Money, JDate, PageHeader, Field, Statu
 import type { ProductListItem, SessionUserLike } from './types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DatePicker } from '@/components/ui/date-picker'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -242,8 +243,8 @@ function ReceiveDialog({ open, onOpenChange, onDone, canListSuppliers }: {
           </Field>
           <Field label="مقدار (واحد پایه)" required><Input dir="ltr" type="number" min={1} value={form.qtyBase} onChange={e => set('qtyBase', e.target.value)} /></Field>
           <Field label="شماره بچ" required><Input dir="ltr" value={form.lotNo} onChange={e => set('lotNo', e.target.value)} placeholder="LOT-20261122-A1" /></Field>
-          <Field label="تاریخ تولید"><Input type="date" value={form.producedAt} onChange={e => set('producedAt', e.target.value)} /></Field>
-          <Field label="تاریخ انقضا" hint="مبنای سیاست FEFO"><Input type="date" value={form.expiresAt} onChange={e => set('expiresAt', e.target.value)} /></Field>
+          <Field label="تاریخ تولید"><DatePicker className="w-full" value={form.producedAt} onChange={v => set('producedAt', v)} /></Field>
+          <Field label="تاریخ انقضا" hint="مبنای سیاست FEFO"><DatePicker className="w-full" value={form.expiresAt} onChange={v => set('expiresAt', v)} /></Field>
           {canListSuppliers && (
             <Field label="تأمین‌کننده">
               <Select value={form.supplierId} onValueChange={v => set('supplierId', v)}>

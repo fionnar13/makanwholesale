@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { useApiData, DataTable, Money, JDate, PageHeader, StatCard, formatFaNumber, Spinner, EmptyState } from './kit'
 import { Bar, ComposedChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import type { CSSProperties } from 'react'
-import { Input } from '@/components/ui/input'
+import { DatePicker } from '@/components/ui/date-picker'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -35,9 +35,9 @@ function DateRangeFilter({ from, to, onChange }: {
   const monthStart = isoDay(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
   return (
     <div className="flex flex-wrap items-center gap-2 mb-4">
-      <Input type="date" className="w-40" value={from} onChange={e => onChange({ from: e.target.value })} aria-label="از تاریخ" />
+      <DatePicker className="w-40" value={from} onChange={v => onChange({ from: v })} ariaLabel="از تاریخ" />
       <span className="text-xs text-muted-foreground">تا</span>
-      <Input type="date" className="w-40" value={to} onChange={e => onChange({ to: e.target.value })} aria-label="تا تاریخ" />
+      <DatePicker className="w-40" value={to} onChange={v => onChange({ to: v })} ariaLabel="تا تاریخ" />
       <Button variant="outline" size="sm" onClick={() => onChange({ from: monthStart, to: isoDay(new Date()) })}>این ماه</Button>
       <Button variant="outline" size="sm" onClick={() => {
         const d = new Date()

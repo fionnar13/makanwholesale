@@ -8,6 +8,7 @@ import CostAnalysisDialog from './CostAnalysisDialog'
 import type { ProductListItem, SessionUserLike } from './types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DatePicker } from '@/components/ui/date-picker'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
@@ -382,8 +383,8 @@ function PriceRulesDialog({ id, onClose, onChanged }: { id: string | null; onClo
           <Field label="قیمت (تومان)" required><Input dir="ltr" type="number" min={0} value={form.priceToman} onChange={e => setForm(f => ({ ...f, priceToman: e.target.value }))} /></Field>
           <Field label="حداقل مقدار (پایه)"><Input dir="ltr" type="number" min={1} value={form.minQtyBase} onChange={e => setForm(f => ({ ...f, minQtyBase: e.target.value }))} /></Field>
           <Field label="حداکثر مقدار (پایه)"><Input dir="ltr" type="number" min={1} value={form.maxQtyBase} onChange={e => setForm(f => ({ ...f, maxQtyBase: e.target.value }))} /></Field>
-          <Field label="شروع اعتبار"><Input type="date" value={form.startAt} onChange={e => setForm(f => ({ ...f, startAt: e.target.value }))} /></Field>
-          <Field label="پایان اعتبار"><Input type="date" value={form.endAt} onChange={e => setForm(f => ({ ...f, endAt: e.target.value }))} /></Field>
+          <Field label="شروع اعتبار"><DatePicker className="w-full" value={form.startAt} onChange={v => setForm(f => ({ ...f, startAt: v }))} /></Field>
+          <Field label="پایان اعتبار"><DatePicker className="w-full" value={form.endAt} onChange={v => setForm(f => ({ ...f, endAt: v }))} /></Field>
           <Field label="یادداشت"><Input value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} /></Field>
           <div className="sm:col-span-3 flex justify-end">
             <Button onClick={addRule} disabled={busy}>{busy ? 'در حال ثبت…' : 'افزودن قاعده'}</Button>
