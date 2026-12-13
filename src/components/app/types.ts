@@ -57,6 +57,9 @@ export type CustomerListItem = {
   status: string
   isDemo: boolean
   salesRepId: string | null
+  // باشگاه مشتریان — فاز تکمیل مشتریان
+  loyaltyPoints: number
+  clubTier: string
   territory: string | null
   branchesCount: number
   ordersCount: number
@@ -74,12 +77,41 @@ export type BranchItem = {
   isActive: boolean
 }
 
+export type RfmInfo = {
+  customerId: string
+  recencyDays: number | null
+  frequency: number
+  monetaryRls: number
+  scores: { r: number; f: number; m: number }
+  segment: string
+  segmentLabel: string
+}
+
 export type CustomerDetail = CustomerListItem & {
   territory: { id: string; name: string } | null
   branches: BranchItem[]
   totalPurchasesRls: number
+  rfm: RfmInfo
   recentOrders: Array<{ id: string; orderNo: string; status: string; totalRls: number; createdAt: string }>
   recentLedger: Array<{ id: string; entryType: string; amountRls: number; description: string | null; createdAt: string }>
+}
+
+// ردیف تاریخچه خرید مشتری — endpoint /api/customers/[id]/history
+export type CustomerHistory = {
+  summary: { ordersCount: number; deliveredCount: number; totalRls: number; firstPurchaseAt: string | null; lastPurchaseAt: string | null }
+  orders: Array<{
+    id: string
+    orderNo: string
+    status: string
+    totalRls: number
+    discountTotalRls: number
+    payMethod: string
+    createdAt: string
+    deliveredAt: string | null
+    itemsCount: number
+    items: Array<{ id: string; productName: string; sku: string; unitName: string; baseUnitName: string; qtyBase: number; unitPriceRls: number; lineTotalRls: number }>
+    invoice: { invoiceNo: string; status: string; issuedAt: string; totalRls: number } | null
+  }>
 }
 
 export type OrderListItem = {

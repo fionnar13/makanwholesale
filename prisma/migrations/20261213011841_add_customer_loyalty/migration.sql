@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "Customer" ADD COLUMN     "clubTier" TEXT NOT NULL DEFAULT 'BRONZE',
+ADD COLUMN     "loyaltyPoints" INTEGER NOT NULL DEFAULT 0;

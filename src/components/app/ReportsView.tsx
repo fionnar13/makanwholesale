@@ -2,7 +2,7 @@
 // گزارش‌های تحلیلی — فروش، انبار، مطالبات، عملکرد ویزیتورها
 import { useState } from 'react'
 import { useApiData, DataTable, Money, JDate, PageHeader, StatCard, formatFaNumber, Spinner, Ring } from './kit'
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ScatterChart, Scatter, ZAxis } from 'recharts'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -54,6 +54,7 @@ export default function ReportsView({ user }: { user?: ReportsUserLike } = {}) {
           <TabsTrigger value="inventory">انبار</TabsTrigger>
           <TabsTrigger value="receivables">مطالبات</TabsTrigger>
           {user?.permissions.includes('reports.view') && <TabsTrigger value="visitor-perf">عملکرد ویزیتورها</TabsTrigger>}
+          {user?.permissions.includes('reports.view') && <TabsTrigger value="rfm">تحلیل RFM</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="sales" className="mt-4">
@@ -79,6 +80,9 @@ export default function ReportsView({ user }: { user?: ReportsUserLike } = {}) {
         {/* عملکرد ویزیتورها — فقط برای مجوز reports.view (شریک تجاری این گزارش را نمی‌بیند) */}
         {user?.permissions.includes('reports.view') && (
           <TabsContent value="visitor-perf" className="mt-4"><VisitorPerformanceTab /></TabsContent>
+        )}
+        {user?.permissions.includes('reports.view') && (
+          <TabsContent value="rfm" className="mt-4"><RfmTab /></TabsContent>
         )}
       </Tabs>
     </div>
@@ -322,4 +326,140 @@ function ConversionCell({ pct }: { pct: number }) {
       </div>
     </div>
   )
+}
+
+// ─── تحلیل RFM — فاز تکمیل مشتریان ───
+// نمودار حبابی (تازگی × تعداد × مبلغ) + چیپ گروه‌ها + جدول بافت lg-table
+type RfmRow = {
+  customerId: string; code: string; shopName: string; groupKey: string; status: string
+  loyaltyPoints: number; clubTier: string
+  recencyDays: number | null; frequency: number; monetaryRls: number
+  scores: { r: number; f: number; m: number }
+  segment: string; segmentLabel: string
+}
+type RfmData = {
+  summary: Record<string, number>
+  generatedAt: string
+  customers: RfmRow[]
+}
+
+const RFM_COLORS: Record<string, string> = {
+  NO_PURCHASE: '#a3abd0',
+  NEW: '#4c78f6',
+  LOYAL: '#10b981',
+  LOST: '#f0447a',
+  AT_RISK: '#f59e0b',
+  PROMISING: '#8b5cf6',
+}
+
+function RfmTab() {
+  const [segment, setSegment] = useState('ALL')
+  const { data, loading, error } = useApiData<RfmData>(`/api/reports/customer-rfm${segment !== 'ALL' ? `?segment=${segment}` : ''}`)
+
+  if (error) return <p className="text-sm text-rose-600 py-6 text-center">{error}</p>
+  if (loading && !data) return <Spinner label="در حال تحلیل رفتار خرید…" />
+  if (!data) return null
+
+  const rows = data.customers
+  const summary = data.summary
+  // فقط مشتریان با خرید در نمودار حبابی — محور تازگی روز است
+  const chartRows = rows.filter(r => r.recencyDays != null).map(r => ({
+    ...r,
+    recency: r.recencyDays ?? 0,
+    monetaryM: Math.round(r.monetaryRls / 1_000_000), // میلیون ریال برای سایز حباب
+  }))
+
+  return (
+    <div className="grid gap-4">
+      {/* چیپ شمارش گروه‌ها */}
+      <div className="flex flex-wrap gap-2">
+        <button onClick={() => setSegment('ALL')} className={`rounded-full border px-3 py-1 text-xs font-medium transition ${segment === 'ALL' ? 'bg-stone-900 text-white border-stone-900' : 'bg-card hover:bg-stone-50'}`}>
+          همه ({formatFaNumber(Object.values(summary).reduce((a, b) => a + b, 0))})
+        </button>
+        {Object.entries(summary).map(([k, n]) => (
+          <button key={k} onClick={() => setSegment(k)} className={`rounded-full border px-3 py-1 text-xs font-medium transition ${segment === k ? 'text-white border-transparent' : 'bg-card hover:bg-stone-50'}`}
+            style={segment === k ? { background: RFM_COLORS[k] ?? '#334155' } : { borderColor: (RFM_COLORS[k] ?? '#334155') + '55' }}>
+            <span className="inline-block h-2 w-2 rounded-full ml-1.5 align-middle" style={{ background: RFM_COLORS[k] ?? '#334155' }} aria-hidden />
+            {segmentFaLabel(k)} ({formatFaNumber(n)})
+          </button>
+        ))}
+      </div>
+
+      {chartRows.length === 0 ? (
+        <p className="text-sm text-muted-foreground text-center py-8">هنوز خرید تحویل‌شده‌ای ثبت نشده است — پس از اولین تحویل، تحلیل RFM اینجا زنده می‌شود</p>
+      ) : (
+        <div className="rounded-xl border bg-card p-4" dir="ltr">
+          <ResponsiveContainer width="100%" height={300}>
+            <ScatterChart margin={{ top: 12, right: 24, bottom: 16, left: 8 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+              <XAxis
+                type="number" dataKey="recency" name="تازگی" unit=" روز"
+                tick={{ fontSize: 11 }} reversed
+                label={{ value: 'روز از آخرین خرید (کمتر = بهتر)', position: 'insideBottom', offset: -8, fontSize: 11, fill: '#78716c' }}
+              />
+              <YAxis
+                type="number" dataKey="frequency" name="تعداد خرید"
+                tick={{ fontSize: 11 }} orientation="right" width={56} allowDecimals={false}
+                label={{ value: 'تعداد خرید', angle: -90, position: 'insideRight', offset: 8, fontSize: 11, fill: '#78716c' }}
+              />
+              <ZAxis type="number" dataKey="monetaryM" range={[40, 420]} name="مبلغ" />
+              <Tooltip
+                cursor={{ strokeDasharray: '4 4' }}
+                formatter={(v: number | string, name: string) => {
+                  if (name === 'مبلغ') return [`${formatFaNumber(Number(v))} م.ریال`, name]
+                  if (name === 'تازگی') return [`${formatFaNumber(Number(v))} روز`, name]
+                  return [formatFaNumber(Number(v)), name]
+                }}
+                labelStyle={{ direction: 'rtl' }}
+                content={({ payload }) => {
+                  const p = payload?.[0]?.payload as RfmRow & { recency: number; monetaryM: number } | undefined
+                  if (!p) return null
+                  return (
+                    <div dir="rtl" className="rounded-xl border bg-card px-3 py-2 text-xs shadow-md" style={{ minWidth: 180 }}>
+                      <div className="font-bold mb-1">{p.shopName}</div>
+                      <div>گروه: <b style={{ color: RFM_COLORS[p.segment] }}>{p.segmentLabel}</b></div>
+                      <div>تازگی: {formatFaNumber(p.recency)} روز</div>
+                      <div>تعداد خرید: {formatFaNumber(p.frequency)}</div>
+                      <div>مبلغ کل: {formatFaNumber(p.monetaryRls / 10)} تومان</div>
+                      <div>امتیاز باشگاه: {formatFaNumber(p.loyaltyPoints)}</div>
+                    </div>
+                  )
+                }}
+              />
+              {Object.keys(RFM_COLORS).map(seg => (
+                <Scatter key={seg} name={segmentFaLabel(seg)} data={chartRows.filter(r => r.segment === seg)} fill={RFM_COLORS[seg]} fillOpacity={0.75} />
+              ))}
+            </ScatterChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+
+      {/* جدول کامل — بافت lg-table زیر پوستهٔ Liquid خودکار اعمال می‌شود */}
+      <DataTable
+        columns={[
+          { key: 'shop', header: 'مشتری', cell: (r: RfmRow) => <div><div className="text-sm font-medium">{r.shopName}</div><div className="text-[11px] text-muted-foreground" dir="ltr">{r.code}</div></div> },
+          { key: 'segment', header: 'گروه', cell: (r: RfmRow) => <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: (RFM_COLORS[r.segment] ?? '#334155') + '22', color: RFM_COLORS[r.segment] }}><span className="h-1.5 w-1.5 rounded-full" style={{ background: RFM_COLORS[r.segment] }} aria-hidden />{r.segmentLabel}</span> },
+          { key: 'recency', header: 'تازگی (روز)', cell: (r: RfmRow) => <span className="text-sm">{r.recencyDays == null ? '—' : formatFaNumber(r.recencyDays)}</span> },
+          { key: 'freq', header: 'تعداد خرید', cell: (r: RfmRow) => <span className="text-sm">{formatFaNumber(r.frequency)}</span> },
+          { key: 'monetary', header: 'مبلغ کل', cell: (r: RfmRow) => <Money rls={r.monetaryRls} className="text-sm font-bold" /> },
+          { key: 'scores', header: 'امتیاز R/F/M', cell: (r: RfmRow) => <span className="text-xs text-muted-foreground" dir="ltr">{r.scores.r}/{r.scores.f}/{r.scores.m}</span> },
+          { key: 'club', header: 'باشگاه', cell: (r: RfmRow) => <span className="text-xs">{formatFaNumber(r.loyaltyPoints)} امتیاز</span> },
+        ]}
+        rows={rows}
+        rowKey={(r: RfmRow) => r.customerId}
+        empty="مشتری‌ای نیست"
+      />
+    </div>
+  )
+}
+
+function segmentFaLabel(segment: string): string {
+  return ({
+    NO_PURCHASE: 'بدون خرید',
+    NEW: 'تازه‌وارد',
+    LOYAL: 'وفادار',
+    LOST: 'از دست رفته',
+    AT_RISK: 'در خطر ریزش',
+    PROMISING: 'بالقوه',
+  } as Record<string, string>)[segment] ?? segment
 }

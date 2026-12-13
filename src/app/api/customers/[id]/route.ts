@@ -1,10 +1,11 @@
-// پرونده کامل مشتری — شعب، مانده، گردش حساب اخیر، سفارش‌های اخیر
+// پرونده کامل مشتری — شعب، مانده، گردش حساب اخیر، سفارش‌های اخیر، باشگاه + RFM
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { ApiError, handler, ok, parseBody } from '@/lib/api'
 import { requirePerm } from '@/lib/auth'
 import { audit } from '@/lib/audit'
+import { computeRfm } from '@/lib/rfm'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -31,16 +32,31 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     }
 
     const balanceRls = (await db.customerLedger.aggregate({ where: { customerId: id }, _sum: { amountRls: true } }))._sum.amountRls ?? 0
-    const totalPurchases = (await db.order.aggregate({ where: { customerId: id, status: { in: ['DELIVERED', 'COMPLETED'] } }, _sum: { totalRls: true } }))._sum.totalRls ?? 0
+
+    // خریدهای تحویل‌شده — مبنای RFM و «خرید کل» در یک کوئری
+    const deliveredOrders = await db.order.findMany({
+      where: { customerId: id, status: { in: ['DELIVERED', 'COMPLETED'] } },
+      select: { deliveredAt: true, createdAt: true, totalRls: true },
+    })
+    const totalPurchases = deliveredOrders.reduce((s, o) => s + o.totalRls, 0)
+    const lastPurchaseAt = deliveredOrders.reduce<Date | null>((latest, o) => {
+      const d = o.deliveredAt ?? o.createdAt
+      return !latest || d > latest ? d : latest
+    }, null)
+    // تحلیل RFM — تازگی/تعداد/مبلغ + گروه رفتاری (وفادار، در خطر ریزش، تازه‌وارد و...)
+    const rfm = computeRfm({ customerId: id, lastPurchaseAt, purchaseCount: deliveredOrders.length, totalAmountRls: totalPurchases }, new Date())
 
     return ok({
       id: c.id, code: c.code, shopName: c.shopName, businessType: c.businessType,
       groupKey: c.groupKey, ownerName: c.ownerName, phone: c.phone, address: c.address,
       creditLimitRls: c.creditLimitRls, creditDays: c.creditDays, status: c.status,
       isDemo: c.isDemo, createdAt: c.createdAt,
+      // باشگاه مشتریان — امتیاز و سطح فعلی (شارژ از فاکتور قطعی)
+      loyaltyPoints: c.loyaltyPoints, clubTier: c.clubTier,
       territory: c.territory, branches: c.branches,
       balanceRls, remainingCreditRls: c.creditLimitRls - balanceRls,
       totalPurchasesRls: totalPurchases,
+      rfm,
       recentOrders: c.orders, recentLedger: c.ledger, recentReceipts: c.receipts,
     })
   })

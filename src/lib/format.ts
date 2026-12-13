@@ -56,6 +56,20 @@ export const GROUP_LABELS: Record<string, string> = {
   WHOLESALE: 'عمده',
 }
 
+// سطح باشگاه مشتریان — فاز تکمیل مشتریان (قرارداد با lib/loyalty.ts)
+export const CLUB_TIER_LABELS: Record<string, string> = {
+  BRONZE: 'برنزی',
+  SILVER: 'نقره‌ای',
+  GOLD: 'طلایی',
+}
+
+// کلاس رنگ نشان سطح — هم در لیست و هم کارت شیشه‌ای پرونده
+export const CLUB_TIER_BADGE_CLASS: Record<string, string> = {
+  BRONZE: 'bg-amber-100 text-amber-800 border-amber-200',
+  SILVER: 'bg-slate-200 text-slate-700 border-slate-300',
+  GOLD: 'bg-yellow-100 text-yellow-800 border-yellow-300',
+}
+
 export const BUSINESS_TYPE_LABELS: Record<string, string> = {
   GROCERY: 'خواربارفروشی',
   SUPERMARKET: 'سوپرمارکت',
