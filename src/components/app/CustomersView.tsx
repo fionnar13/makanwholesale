@@ -244,7 +244,7 @@ function CustomerDetailDialog({ id, onClose, onChanged, canManage }: { id: strin
 
   return (
     <Dialog open={!!id} onOpenChange={v => !v && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl max-h-[92vh] overflow-y-auto">
         {loading && <p className="text-sm text-center py-8 text-muted-foreground">در حال بارگذاری…</p>}
         {error && <p className="text-sm text-rose-600 text-center py-8">{error}</p>}
         {data && (
@@ -264,7 +264,7 @@ function CustomerDetailDialog({ id, onClose, onChanged, canManage }: { id: strin
               </TabsList>
 
               <TabsContent value="summary" className="mt-3 grid gap-4">
-                <div className="grid sm:grid-cols-4 gap-2 text-sm">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
                   <div className="rounded-lg border bg-amber-50 p-3"><div className="text-xs text-muted-foreground">مانده بدهی</div><Money rls={data.balanceRls} className="font-black text-amber-700" /></div>
                   <div className="rounded-lg border bg-stone-50 p-3"><div className="text-xs text-muted-foreground">سقف اعتبار</div><Money rls={data.creditLimitRls} className="font-bold" /></div>
                   <div className="rounded-lg border bg-emerald-50 p-3"><div className="text-xs text-muted-foreground">اعتبار باقی‌مانده</div><Money rls={data.remainingCreditRls} className="font-bold text-emerald-700" /></div>

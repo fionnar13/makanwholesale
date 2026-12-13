@@ -394,12 +394,12 @@ function RfmTab() {
               <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
               <XAxis
                 type="number" dataKey="recency" name="تازگی" unit=" روز"
-                tick={{ fontSize: 11 }} reversed
+                tick={{ fontSize: 11 }} reversed tickFormatter={(v: number) => formatFaNumber(Math.round(v))}
                 label={{ value: 'روز از آخرین خرید (کمتر = بهتر)', position: 'insideBottom', offset: -8, fontSize: 11, fill: '#78716c' }}
               />
               <YAxis
                 type="number" dataKey="frequency" name="تعداد خرید"
-                tick={{ fontSize: 11 }} orientation="right" width={56} allowDecimals={false}
+                tick={{ fontSize: 11 }} orientation="right" width={56} allowDecimals={false} tickFormatter={(v: number) => formatFaNumber(Math.round(v))}
                 label={{ value: 'تعداد خرید', angle: -90, position: 'insideRight', offset: 8, fontSize: 11, fill: '#78716c' }}
               />
               <ZAxis type="number" dataKey="monetaryM" range={[40, 420]} name="مبلغ" />
