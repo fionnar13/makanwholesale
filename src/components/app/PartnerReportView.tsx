@@ -10,6 +10,7 @@ import type { SessionUserLike } from './types'
 import { PartnerReportPanel } from './PartnerReportPanel'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DatePicker } from '@/components/ui/date-picker'
 import { Textarea } from '@/components/ui/textarea'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
@@ -647,10 +648,10 @@ export function ShareReportDialog({ partner, onOpenChange }: {
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="از تاریخ">
-            <Input type="date" value={from} onChange={e => setFrom(e.target.value)} />
+            <DatePicker className="w-full" value={from} onChange={setFrom} ariaLabel="از تاریخ" />
           </Field>
           <Field label="تا تاریخ">
-            <Input type="date" value={to} onChange={e => setTo(e.target.value)} />
+            <DatePicker className="w-full" value={to} onChange={setTo} ariaLabel="تا تاریخ" />
           </Field>
         </div>
         <div className="flex justify-end">

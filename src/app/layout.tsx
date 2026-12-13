@@ -9,6 +9,7 @@ import "./liquid-glass-theme.css";
 import "./../styles/themes/makan-tunely.css";
 import "./../styles/themes/bonakdari-auth.css";
 import { Toaster } from "sonner";
+import { RegisterServiceWorker } from "@/components/pwa/register-sw";
 import { db } from "@/lib/db";
 
 // هویت وب‌سایت از دیتابیس خوانده می‌شود (تنظیم از پنل مدیریت → تب «وب‌سایت»)
@@ -35,13 +36,28 @@ export async function generateMetadata(): Promise<Metadata> {
     title: site.name,
     description: `${site.slogan} — سفارش‌گیری، انبار، مالی، ارسال و تحلیل`,
     keywords: ["بنکداری", "B2B", "عمده‌فروشی", "مدیریت انبار", "سفارش"],
-    icons: { icon: site.faviconUrl ?? "/logo.svg" },
+    icons: {
+      icon: site.faviconUrl ?? "/logo.svg",
+      apple: "/icons/icon-192.png",
+    },
+    // PWA — فایل مانیفست اپلیکیشن وب پیشرو
+    manifest: "/manifest.json",
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: "default",
+      title: site.name,
+    },
+    other: {
+      // نسخهٔ قدیمی‌تر iOS Safari این تگ را لازم دارد (Next خودش mobile-web-app-capable را می‌گذارد)
+      "apple-mobile-web-app-capable": "yes",
+    },
   }
 }
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  themeColor: "#4c78f6",
 };
 
 export default function RootLayout({
@@ -53,6 +69,7 @@ export default function RootLayout({
     <html lang="fa" dir="rtl" suppressHydrationWarning>
       <body className="antialiased bg-background text-foreground">
         {children}
+        <RegisterServiceWorker />
         <Toaster position="bottom-left" dir="rtl" richColors closeButton />
       </body>
     </html>

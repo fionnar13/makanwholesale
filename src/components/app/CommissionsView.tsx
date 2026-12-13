@@ -5,6 +5,7 @@
 import { useState } from 'react'
 import { apiFetch, useApiData, Money, JDate, StatCard, LoadingRows, EmptyState, formatFaNumber } from './kit'
 import { Button } from '@/components/ui/button'
+import { DatePicker } from '@/components/ui/date-picker'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
@@ -86,11 +87,11 @@ export default function CommissionsView({ user }: { user: SessionUserLike }) {
       <div className="flex flex-wrap items-end gap-2 mb-3">
         <div>
           <label className="text-[11px] text-muted-foreground block mb-1">از تاریخ</label>
-          <Input type="date" value={from} onChange={e => setFrom(e.target.value)} className="h-8 text-xs w-36" />
+          <DatePicker size="sm" className="w-36" value={from} onChange={setFrom} ariaLabel="از تاریخ" />
         </div>
         <div>
           <label className="text-[11px] text-muted-foreground block mb-1">تا تاریخ</label>
-          <Input type="date" value={to} onChange={e => setTo(e.target.value)} className="h-8 text-xs w-36" />
+          <DatePicker size="sm" className="w-36" value={to} onChange={setTo} ariaLabel="تا تاریخ" />
         </div>
         <div>
           <label className="text-[11px] text-muted-foreground block mb-1">وضعیت</label>

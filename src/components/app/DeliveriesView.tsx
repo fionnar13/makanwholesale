@@ -15,6 +15,7 @@ import {
 import type { SessionUserLike } from './types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DatePicker } from '@/components/ui/date-picker'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
@@ -295,9 +296,9 @@ function MissionsTab({ onChanged, onReassign }: { onChanged: () => void; onReass
       {period === 'CUSTOM' && (
         <div className="flex flex-wrap items-center gap-2 mb-3">
           <span className="text-xs text-muted-foreground">بازهٔ دلخواه (تخصیص مأموریت):</span>
-          <Input type="date" className="h-9 w-40 text-xs" value={customFrom} onChange={e => setCustomFrom(e.target.value)} />
+          <DatePicker size="md" className="w-40" value={customFrom} onChange={setCustomFrom} ariaLabel="از تاریخ" />
           <span className="text-xs text-muted-foreground">تا</span>
-          <Input type="date" className="h-9 w-40 text-xs" value={customTo} onChange={e => setCustomTo(e.target.value)} />
+          <DatePicker size="md" className="w-40" value={customTo} onChange={setCustomTo} ariaLabel="تا تاریخ" />
           {customFrom && customTo && dayRange(customFrom)! > dayRange(customTo, true)! && (
             <span className="text-xs text-rose-600">بازه نامعتبر است — «از» پس از «تا»</span>
           )}

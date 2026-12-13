@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { apiFetch, useApiData, Money, StatCard, LoadingRows, EmptyState } from './kit'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { DatePicker } from '@/components/ui/date-picker'
 import { RefreshCw } from 'lucide-react'
 import { formatFaNumber } from './kit'
 
@@ -35,8 +35,8 @@ export default function PartnerCommissionsSection() {
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <h2 className="text-base font-bold">پورسانت ویزیتورها — بدهی ما به فروشندگان</h2>
         <div className="flex flex-wrap items-end gap-2">
-          <Input type="date" value={from} onChange={e => setFrom(e.target.value)} className="h-8 text-xs w-36" />
-          <Input type="date" value={to} onChange={e => setTo(e.target.value)} className="h-8 text-xs w-36" />
+          <DatePicker size="sm" className="w-36" value={from} onChange={setFrom} ariaLabel="از تاریخ" />
+          <DatePicker size="sm" className="w-36" value={to} onChange={setTo} ariaLabel="تا تاریخ" />
           <Button variant="outline" size="sm" onClick={reload} className="h-8"><RefreshCw className="h-3.5 w-3.5 ml-1" /> به‌روزرسانی</Button>
         </div>
       </div>
