@@ -1,7 +1,7 @@
 'use client'
-// گزارش‌های تحلیلی — فروش، انبار، مطالبات
+// گزارش‌های تحلیلی — فروش، انبار، مطالبات، عملکرد ویزیتورها
 import { useState } from 'react'
-import { useApiData, DataTable, Money, JDate, PageHeader, StatCard, formatFaNumber, Spinner } from './kit'
+import { useApiData, DataTable, Money, JDate, PageHeader, StatCard, formatFaNumber, Spinner, Ring } from './kit'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DatePicker } from '@/components/ui/date-picker'
@@ -23,6 +23,14 @@ type InventoryReport = {
 }
 type Receivable = { code: string; shopName: string; balanceRls: number; creditLimitRls: number; creditDays: number; usagePct: number | null; lastReceiptAt: string | null }
 
+type VisitorPerfData = {
+  summary: { totalVisits: number; orderedVisits: number; noOrderVisits: number; notPresentVisits: number; paymentVisits: number; conversionPct: number }
+  visitors: Array<{ visitorId: string; name: string; visits: number; orderedVisits: number; noOrderVisits: number; notPresentVisits: number; paymentVisits: number; conversionPct: number; ordersCount: number; orderedAmountRls: number }>
+  partnerBreakdown: Array<{ key: string; visitorId: string; visitorName: string; partnerId: string | null; partnerName: string; ordersCount: number; amountRls: number }>
+}
+
+type ReportsUserLike = { permissions: string[] }
+
 const shortMoney = (v: number) => {
   if (v >= 1_000_000_000) return `${formatFaNumber(Math.round(v / 1_000_000_000))} میلیارد`
   if (v >= 1_000_000) return `${formatFaNumber(Math.round(v / 1_000_000))} م`
@@ -30,7 +38,7 @@ const shortMoney = (v: number) => {
   return formatFaNumber(v)
 }
 
-export default function ReportsView() {
+export default function ReportsView({ user }: { user?: ReportsUserLike } = {}) {
   const [groupBy, setGroupBy] = useState('day')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -45,6 +53,7 @@ export default function ReportsView() {
           <TabsTrigger value="sales">فروش</TabsTrigger>
           <TabsTrigger value="inventory">انبار</TabsTrigger>
           <TabsTrigger value="receivables">مطالبات</TabsTrigger>
+          {user?.permissions.includes('reports.view') && <TabsTrigger value="visitor-perf">عملکرد ویزیتورها</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="sales" className="mt-4">
@@ -67,6 +76,10 @@ export default function ReportsView() {
 
         <TabsContent value="inventory" className="mt-4"><InventoryReportTab /></TabsContent>
         <TabsContent value="receivables" className="mt-4"><ReceivablesTab /></TabsContent>
+        {/* عملکرد ویزیتورها — فقط برای مجوز reports.view (شریک تجاری این گزارش را نمی‌بیند) */}
+        {user?.permissions.includes('reports.view') && (
+          <TabsContent value="visitor-perf" className="mt-4"><VisitorPerformanceTab /></TabsContent>
+        )}
       </Tabs>
     </div>
   )
@@ -236,5 +249,77 @@ function ReceivablesTab() {
       rowKey={(r: Receivable) => r.code}
       empty="داده‌ای نیست"
     />
+  )
+}
+
+// ─── عملکرد ویزیتورها — فاز ۲ ───
+// جدول شیشه‌ای با نرخ تبدیل (حلقه lg-ring زیر پوستهٔ Liquid) + تفکیک ویزیتور کنار شریک تجاری
+function VisitorPerformanceTab() {
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const qs = `${from ? `&from=${new Date(from).toISOString()}` : ''}${to ? `&to=${new Date(to).toISOString()}` : ''}`
+  const { data, loading, error } = useApiData<VisitorPerfData>(`/api/reports/visitor-performance?1=1${qs}`)
+
+  if (error) return <p className="text-sm text-rose-600 py-6 text-center">{error}</p>
+  if (loading && !data) return <Spinner label="در حال محاسبه نرخ تبدیل…" />
+  if (!data) return null
+
+  const s = data.summary
+
+  return (
+    <div className="grid gap-4">
+      {/* خلاصهٔ بازه — نرخ تبدیل کل با حلقهٔ درصدی */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <StatCard label="کل بازدیدها" value={formatFaNumber(s.totalVisits)} hint={`${formatFaNumber(s.paymentVisits)} وصول وجه`} />
+        <StatCard label="منجر به سفارش" tone="good" value={formatFaNumber(s.orderedVisits)} hint={`${formatFaNumber(s.noOrderVisits)} بدون سفارش`} />
+        <StatCard label="نرخ تبدیل کل" tone={s.conversionPct >= 50 ? 'good' : s.conversionPct > 0 ? 'warn' : 'default'} value={`${formatFaNumber(s.conversionPct)}٪`} pct={s.conversionPct} ringCap="سفارش از کل بازدید" />
+        <StatCard label="عدم حضور" tone={s.notPresentVisits > 0 ? 'warn' : 'default'} value={formatFaNumber(s.notPresentVisits)} hint="فروشگاه در دسترس نبوده" />
+      </div>
+
+      {/* جدول ویزیتورها */}
+      <DataTable
+        columns={[
+          { key: 'name', header: 'ویزیتور', cell: (r: VisitorPerfData['visitors'][number]) => <span className="text-sm font-medium">{r.name}</span> },
+          { key: 'visits', header: 'بازدید', cell: (r: VisitorPerfData['visitors'][number]) => <span className="text-sm">{formatFaNumber(r.visits)}</span> },
+          { key: 'ordered', header: 'منجر به سفارش', cell: (r: VisitorPerfData['visitors'][number]) => <span className="text-sm text-emerald-700 font-bold">{formatFaNumber(r.orderedVisits)}</span> },
+          { key: 'orders', header: 'سفارش‌های ثبت‌شده', cell: (r: VisitorPerfData['visitors'][number]) => <span className="text-sm">{formatFaNumber(r.ordersCount)}</span> },
+          { key: 'amount', header: 'مبلغ سفارش‌ها', cell: (r: VisitorPerfData['visitors'][number]) => <Money rls={r.orderedAmountRls} className="text-sm font-bold" /> },
+          {
+            key: 'conv', header: 'نرخ تبدیل', cell: (r: VisitorPerfData['visitors'][number]) => <ConversionCell pct={r.conversionPct} />,
+          },
+        ]}
+        rows={data.visitors}
+        rowKey={(r: VisitorPerfData['visitors'][number]) => r.visitorId}
+        empty="در این بازه بازدیدی ثبت نشده است"
+      />
+
+      {/* تفکیک هر ویزیتور کنار هر شریک تجاری — از پورسانت‌های سفارش‌های بازه */}
+      <div>
+        <div className="text-sm font-bold mb-2 mt-2">تفکیک ویزیتور کنار شریک تجاری</div>
+        <DataTable
+          columns={[
+            { key: 'visitor', header: 'ویزیتور', cell: (b: VisitorPerfData['partnerBreakdown'][number]) => <span className="text-sm">{b.visitorName}</span> },
+            { key: 'partner', header: 'شریک تجاری', cell: (b: VisitorPerfData['partnerBreakdown'][number]) => <span className="text-sm">{b.partnerName}</span> },
+            { key: 'orders', header: 'تعداد سفارش', cell: (b: VisitorPerfData['partnerBreakdown'][number]) => <span className="text-sm">{formatFaNumber(b.ordersCount)}</span> },
+            { key: 'amount', header: 'مبلغ پایه فروش', cell: (b: VisitorPerfData['partnerBreakdown'][number]) => <Money rls={b.amountRls} className="text-sm font-bold" /> },
+          ]}
+          rows={data.partnerBreakdown}
+          rowKey={(b: VisitorPerfData['partnerBreakdown'][number]) => b.key}
+          empty="در این بازه پورسانتی محاسبه نشده است"
+        />
+      </div>
+    </div>
+  )
+}
+
+/** سلول نرخ تبدیل — حلقهٔ درصدی lg-ring زیر پوستهٔ Liquid؛ در کلاسیک درصد متنی */
+function ConversionCell({ pct }: { pct: number }) {
+  const tone = pct >= 50 ? 'good' as const : pct > 0 ? 'warn' as const : 'neutral' as const
+  return (
+    <div className="flex items-center justify-center" style={{ width: 56, height: 56 }}>
+      <div style={{ transform: 'scale(0.68)', transformOrigin: 'center' }}>
+        <Ring pct={pct} tone={tone} />
+      </div>
+    </div>
   )
 }
