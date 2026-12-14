@@ -1,7 +1,7 @@
 // لاگ یکپارچه‌سازی‌ها — ثبت رویدادها در IntegrationLog بدون اطلاعات حساس
 import { db } from '@/lib/db'
 
-export type IntegrationKey = 'google' | 'sheets' | 'telegram' | 'ai' | 'backup' | 'scheduler'
+export type IntegrationKey = 'google' | 'sheets' | 'telegram' | 'ai' | 'backup' | 'scheduler' | 'woocommerce'
 
 export async function integrationLog(
   integration: IntegrationKey,

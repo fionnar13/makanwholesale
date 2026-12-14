@@ -48,6 +48,17 @@ function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(2)} MB`
 }
 
+/**
+ * آیا بکاپ سررسیده است؟ — تابع خالص و قابل تست، مبنای تصمیم cron route و اسکجولر داخلی
+ * nextRunAt خالی (هرگز برنامه‌ریزی نشده) = سررسید (تا اولین اجرا برنامه‌ریزی شود)
+ */
+export function isBackupDue(nextRunAt: string | null, now: Date = new Date()): boolean {
+  if (!nextRunAt) return true
+  const due = new Date(nextRunAt)
+  if (Number.isNaN(due.getTime())) return true // مقدار خراب = اولین اجرا تا اصلاح برنامه‌ریزی
+  return due.getTime() <= now.getTime()
+}
+
 // ── سلامت بکاپ — وضعیت رنگی پنل + مبنای هشدار اسکجولر (تابع خالص — قابل تست) ──
 
 export type BackupHealthLevel = 'OK' | 'DELAYED' | 'FAILED' | 'STALE' | 'OFF'

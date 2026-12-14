@@ -940,3 +940,24 @@ model ExpenseCategory {
 
   expenses  Expense[]
 }
+
+// ═══════════════ یکپارچه‌سازی ووکامرس — فاز چهار قابلیت جدید (additive) ═══════════════
+// اتصال به سایت وردپرسی/ووکامرسی برای همگام‌سازی محصولات، سفارش‌ها و مشتریان
+// احراز هویت: HTTP Basic Auth با کلید REST API ووکامرس (ck_/cs_) — فقط HTTPS پذیرفته است
+// secret با همان AES-256-GCM ماژول یکپارچه‌سازی‌ها رمزنگاری می‌شود (encryptValue)
+model WooCommerceConfig {
+  id                 String    @id @default(cuid())
+  siteUrl            String    // پایه سایت مثل https://yourstore.com — فقط https
+  consumerKey        String    // با ck_ شروع می‌شود
+  consumerSecretEnc  String    // cs_ رمزنگاری‌شده (هرگز به کلاینت برگردانده نمی‌شود)
+  syncEnabled        Boolean   @default(false) // همگام‌سازی خودکار (cron) فعال است
+  syncIntervalMinutes Int      @default(0)     // بازه همگام‌سازی خودکار به دقیقه — صفر = خاموش
+  priceMultiplier    Int       @default(1)     // ضریب تبدیل قیمت ووکامرس به ریال (۱=ریال، ۱۰=تومان→ریال)
+  nextSyncAt         DateTime?                 // برنامهٔ اجرای بعدی — توسط اسکجولر/cron به‌روز می‌شود
+  lastSyncAt         DateTime?                 // آخرین همگام‌سازی موفق
+  lastSyncStatsJson  String?   // آمار آخرین اجرا: {products:{created,updated,skipped},customers:{...},orders:{...}}
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([syncEnabled])
+}

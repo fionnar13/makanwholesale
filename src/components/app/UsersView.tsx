@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw, Pencil } from 'lucide-react'
 import { toast } from 'sonner'
 
 type UserRow = {
@@ -28,6 +28,7 @@ export default function UsersView({ user }: { user: SessionUserLike }) {
   const [refresh, setRefresh] = useState(0)
   const [createOpen, setCreateOpen] = useState(false)
   const [editUser, setEditUser] = useState<UserRow | null>(null)
+  const [phoneEditUser, setPhoneEditUser] = useState<UserRow | null>(null)
   const { data, loading, error, reload } = useApiData<UserRow[]>(refresh >= 0 ? '/api/users' : null)
   const { data: rolesData, reload: reloadRoles } = useApiData<RolesData>('/api/roles')
 
@@ -90,6 +91,18 @@ export default function UsersView({ user }: { user: SessionUserLike }) {
                     <Switch checked={u.isActive} onCheckedChange={() => toggleActive(u)} disabled={u.isSelf} aria-label="فعال/غیرفعال" />
                   ),
                 },
+                {
+                  key: 'phone-edit', header: '', cell: (u: UserRow) => (
+                    <Button
+                      variant="ghost" size="sm" className="h-7 w-7 p-0"
+                      onClick={() => setPhoneEditUser(u)}
+                      title="ویرایش شماره موبایل (نام کاربری ورود)"
+                      aria-label={`ویرایش شماره موبایل ${u.name}`}
+                    >
+                      <Pencil className="h-3.5 w-3.5 text-emerald-700" />
+                    </Button>
+                  ),
+                },
                 { key: 'actions', header: '', cell: (u: UserRow) => <Button variant="ghost" size="sm" onClick={() => setEditUser(u)}>ویرایش</Button> },
               ]}
               rows={data ?? []}
@@ -129,7 +142,71 @@ export default function UsersView({ user }: { user: SessionUserLike }) {
       </Tabs>
 
       <UserDialog open={createOpen} onOpenChange={setCreateOpen} onDone={() => { reload(); reloadRoles() }} rolesData={rolesData} editUser={editUser} onEditClosed={() => setEditUser(null)} />
+      <PhoneEditDialog user={phoneEditUser} onClose={() => setPhoneEditUser(null)} onDone={reload} />
     </div>
+  )
+}
+
+// دیالوگ ویرایش شماره موبایل (نام کاربری ورود) — فقط ادمین — فاز ویرایش پرسنل
+function PhoneEditDialog({ user, onClose, onDone }: {
+  user: UserRow | null
+  onClose: () => void
+  onDone: () => void
+}) {
+  const [phone, setPhone] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (user) setPhone(user.phone ?? '')
+  }, [user])
+
+  const close = (v: boolean) => {
+    if (!v) onClose()
+  }
+
+  const submit = async () => {
+    if (!user) return
+    if (!/^09\d{9}$/.test(phone.trim())) {
+      toast.error('شماره موبایل معتبر نیست — باید ۱۱ رقم و با ۰۹ شروع شود')
+      return
+    }
+    setBusy(true)
+    try {
+      await apiFetch(`/api/users/${user.id}/phone`, { method: 'PATCH', body: JSON.stringify({ phone: phone.trim() }) })
+      toast.success('شماره موبایل به‌روزرسانی شد')
+      onDone()
+      onClose()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'خطا در ذخیره شماره')
+    } finally { setBusy(false) }
+  }
+
+  return (
+    <Dialog open={!!user} onOpenChange={close}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>ویرایش شماره موبایل</DialogTitle>
+          <DialogDescription>
+            شماره موبایل، نام کاربری ورود «{user?.name ?? ''}» است. پس از تغییر، کاربر باید با شمارهٔ جدید وارد شود.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3">
+          <Field label="شماره موبایل" required hint="مثال: 09123456789 — شماره تکراری پذیرفته نمی‌شود">
+            <Input
+              dir="ltr" inputMode="numeric" autoFocus
+              value={phone}
+              onChange={e => setPhone(e.target.value.replace(/[^0-9]/g, ''))}
+              placeholder="09xxxxxxxxx"
+              onKeyDown={e => { if (e.key === 'Enter') submit() }}
+            />
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => close(false)}>انصراف</Button>
+            <Button onClick={submit} disabled={busy}>{busy ? 'در حال ذخیره…' : 'ذخیره'}</Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }
 

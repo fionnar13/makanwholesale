@@ -48,10 +48,30 @@ export async function tick(): Promise<void> {
         await runSheetsAutoSync()
       }
     }
+
+    // ۳) همگام‌سازی خودکار ووکامرس — فاز یکپارچه‌سازی ووکامرس
+    await tickWooSync()
   } catch (e) {
     await integrationLog('scheduler', 'TICK_ERROR', { level: 'ERROR', message: e instanceof Error ? e.message : 'خطای ناشناخته' })
   } finally {
     state.running = false
+  }
+}
+
+/** همگام‌سازی خودکار ووکامرس در تیک اسکجولر — syncEnabled + بازهٔ دقیقه‌ای + nextSyncAt */
+async function tickWooSync(): Promise<void> {
+  try {
+    const { readWooConfig, runWooSync } = await import('./woocommerce')
+    const cfg = await readWooConfig()
+    if (!cfg || !cfg.syncEnabled || cfg.syncIntervalMinutes <= 0 || !cfg.consumerSecret) return
+    const due = cfg.nextSyncAt ? cfg.nextSyncAt.getTime() : 0
+    if (cfg.nextSyncAt && due > Date.now()) return
+    await integrationLog('scheduler', 'WOO_SYNC_DUE', { message: 'اجرای همگام‌سازی خودکار ووکامرس' })
+    const result = await runWooSync({ scope: 'all' })
+    await db.wooCommerceConfig.updateMany({ data: { nextSyncAt: new Date(Date.now() + cfg.syncIntervalMinutes * 60_000) } })
+    await integrationLog('scheduler', 'WOO_SYNC_TICK_DONE', { level: result.ok ? 'INFO' : 'WARN', message: result.message.slice(0, 300) })
+  } catch (e) {
+    await integrationLog('scheduler', 'WOO_SYNC_TICK_ERROR', { level: 'ERROR', message: e instanceof Error ? e.message : 'خطای ناشناخته' })
   }
 }
 

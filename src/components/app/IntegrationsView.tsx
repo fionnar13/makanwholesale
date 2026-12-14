@@ -14,13 +14,33 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import {
   CloudUpload, FileSpreadsheet, Send, Sparkles, DatabaseBackup, ArrowUpDown, ScrollText,
-  RefreshCw, CheckCircle2, XCircle, Loader2, Plug, HelpCircle, KeyRound, Download, Upload, Bot,
+  RefreshCw, CheckCircle2, XCircle, Loader2, Plug, HelpCircle, KeyRound, Download, Upload, Bot, Globe,
+  ShoppingBag,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
 // ─── انواع داده از API ───
 
 type DatasetInfo = { key: string; label: string; exportOnly: boolean }
+// نمای پیکربندی ووکامرس از API — secret هرگز برنمی‌گردد (فاز یکپارچه‌سازی ووکامرس)
+type WooConfigView = {
+  configured: boolean
+  siteUrl?: string
+  consumerKey?: string
+  secretSet?: boolean
+  syncEnabled?: boolean
+  syncIntervalMinutes?: number
+  priceMultiplier?: number
+  lastSyncAt?: string | null
+  nextSyncAt?: string | null
+  stats?: WooStats
+}
+type WooStats = {
+  products: { created: number; updated: number; skipped: number }
+  customers: { created: number; updated: number; skipped: number }
+  orders: { created: number; updated: number; skipped: number }
+  errors?: string[]
+}
 type Overview = {
   google: {
     mode: 'oauth' | 'service'
@@ -88,7 +108,12 @@ function BackupHealthBanner({ health }: { health?: Overview['backup']['health'] 
 
 export default function IntegrationsView({ user }: { user: SessionUserLike }) {
   const { data: ov, loading, reload } = useApiData<Overview>('/api/integrations')
+  // وضعیت کلید فعال‌سازی ورود با گوگل — برای کارت خلاصه (فاز انتقال تنظیمات گوگل به این صفحه)
+  const { data: gAuth } = useApiData<{ enabled: boolean }>('/api/admin/auth-google')
+  // وضعیت ووکامرس — برای کارت خلاصه (فاز یکپارچه‌سازی ووکامرس)
+  const { data: woo } = useApiData<WooConfigView>('/api/integrations/woocommerce')
   const [tab, setTab] = useState('drive')
+  const googleLoginEnabled = gAuth?.enabled ?? undefined
 
   return (
     <div>
@@ -99,12 +124,14 @@ export default function IntegrationsView({ user }: { user: SessionUserLike }) {
       />
 
       {/* کارت‌های خلاصه وضعیت */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 mb-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 mb-5">
         <StatusCard icon={CloudUpload} label="Google Drive" connected={ov?.google.connected} hint={ov?.google.connected ? (ov.google.mode === 'oauth' ? ov.google.accounts[0]?.email : ov.google.serviceAccountEmail ?? undefined) : 'برای بکاپ خودکار اتصال دهید'} onClick={() => setTab('drive')} />
         <StatusCard icon={FileSpreadsheet} label="Google Sheets" connected={ov?.sheets.connected} hint={ov?.sheets.connected ? ov.sheets.spreadsheetId : 'همگام‌سازی اکسل آنلاین'} onClick={() => setTab('sheets')} />
         <StatusCard icon={Send} label="تلگرام" connected={ov?.telegram.connected} hint="اطلاع‌رسانی رویدادها و ارسال گزارش" onClick={() => setTab('telegram')} />
         <StatusCard icon={Sparkles} label="هوش مصنوعی" connected={ov?.ai.connected} hint="پاسخ مدیریتی، خلاصه و دسته‌بندی خودکار" onClick={() => setTab('ai')} />
         <StatusCard icon={DatabaseBackup} label="بکاپ خودکار" connected={ov?.backup.enabled} connectedText="فعال" disconnectedText="خاموش" hint={ov?.backup.nextRunAt ? `اجرای بعدی: ${new Date(ov.backup.nextRunAt).toLocaleString('fa-IR')}` : 'برنامه‌ریزی نشده'} onClick={() => setTab('backup')} />
+        <StatusCard icon={KeyRound} label="ورود با گوگل" connected={googleLoginEnabled} connectedText="فعال" disconnectedText="غیرفعال" hint="تنظیمات OAuth ورود کاربران با حساب گوگل" onClick={() => setTab('google-login')} />
+        <StatusCard icon={ShoppingBag} label="ووکامرس" connected={woo?.configured ? (woo.syncEnabled ?? undefined) : false} connectedText="همگام‌سازی فعال" disconnectedText={woo?.configured ? 'خاموش' : 'تنظیم نشده'} hint={woo?.configured ? woo.siteUrl : 'اتصال به سایت وردپرسی/ووکامرسی'} onClick={() => setTab('woocommerce')} />
       </div>
 
       <Tabs value={tab} onValueChange={setTab}>
@@ -114,6 +141,8 @@ export default function IntegrationsView({ user }: { user: SessionUserLike }) {
           <TabsTrigger value="sheets" className="gap-1.5"><FileSpreadsheet className="h-3.5 w-3.5" /> Google Sheets</TabsTrigger>
           <TabsTrigger value="telegram" className="gap-1.5"><Send className="h-3.5 w-3.5" /> تلگرام</TabsTrigger>
           <TabsTrigger value="ai" className="gap-1.5"><Sparkles className="h-3.5 w-3.5" /> هوش مصنوعی</TabsTrigger>
+          <TabsTrigger value="google-login" className="gap-1.5"><KeyRound className="h-3.5 w-3.5" /> ورود با گوگل</TabsTrigger>
+          <TabsTrigger value="woocommerce" className="gap-1.5"><ShoppingBag className="h-3.5 w-3.5" /> ووکامرس</TabsTrigger>
           <TabsTrigger value="data" className="gap-1.5"><ArrowUpDown className="h-3.5 w-3.5" /> ورود و خروج داده</TabsTrigger>
           <TabsTrigger value="logs" className="gap-1.5"><ScrollText className="h-3.5 w-3.5" /> لاگ‌ها</TabsTrigger>
         </TabsList>
@@ -123,6 +152,8 @@ export default function IntegrationsView({ user }: { user: SessionUserLike }) {
         <TabsContent value="sheets" className="mt-4">{ov && <SheetsTab ov={ov} reload={reload} user={user} />}</TabsContent>
         <TabsContent value="telegram" className="mt-4">{ov && <TelegramTab ov={ov} reload={reload} />}</TabsContent>
         <TabsContent value="ai" className="mt-4">{ov && <AiTab ov={ov} reload={reload} />}</TabsContent>
+        <TabsContent value="google-login" className="mt-4"><GoogleLoginTab /></TabsContent>
+        <TabsContent value="woocommerce" className="mt-4"><WooTab user={user} /></TabsContent>
         <TabsContent value="data" className="mt-4">{ov && <DataTab ov={ov} user={user} />}</TabsContent>
         <TabsContent value="logs" className="mt-4"><LogsTab /></TabsContent>
       </Tabs>
@@ -221,7 +252,7 @@ function DriveTab({ ov, reload, user }: { ov: Overview; reload: () => void; user
         {mode === 'oauth' && (
           <div className="space-y-3">
             <Guide title="راهنمای اتصال حساب شخصی گوگل">
-              <p>۱) باید Client ID و Client Secret گوگل تنظیم شده باشد (تب «ورود با گوگل» در پنل مدیریت داده‌ها یا متغیرهای محیطی).</p>
+              <p>۱) باید Client ID و Client Secret گوگل تنظیم شده باشد (تب «ورود با گوگل» در همین صفحه یا متغیرهای محیطی).</p>
               <p>۲) روی «اتصال حساب Google» بزنید و در صفحه گوگل حساب خود را انتخاب و به دو مجوز زیر اجازه بدهید:</p>
               <p className="pr-4">• دیدن ایمیل و نام (profile/email)</p>
               <p className="pr-4">• مدیریت فایل‌های ساخته‌شده توسط همین برنامه (drive.file — به کل Drive شما دسترسی ندارد)</p>
@@ -385,6 +416,9 @@ function BackupTab({ ov, reload }: { ov: Overview; reload: () => void }) {
     } finally { setBusy(null) }
   }
 
+  // آخرین اجرای موفق — برای نمایش «آخرین زمان بکاپ موفق و لینک فایل در Drive»
+  const lastSuccess = data?.runs?.find(r => r.status === 'SUCCESS') ?? null
+
   const cols: Col<BackupDetail['runs'][number]>[] = [
     { key: 'status', header: 'وضعیت', cell: r => r.status === 'SUCCESS' ? <Badge className="bg-emerald-100 text-emerald-800">موفق</Badge> : r.status === 'FAILED' ? <Badge className="bg-rose-100 text-rose-800">ناموفق</Badge> : <Badge variant="outline">در حال اجرا</Badge> },
     { key: 'trigger', header: 'نوع', cell: r => r.trigger === 'MANUAL' ? 'دستی' : 'خودکار' },
@@ -414,7 +448,8 @@ function BackupTab({ ov, reload }: { ov: Overview; reload: () => void }) {
           <p>• داده‌های انتخابی در فرمت انتخابی به Google Drive حساب متصل‌شده آپلود می‌شود.</p>
           <p>• اجرا هر بار پس از موفقیت، نسخه‌های قدیمی‌تر از سقف نگهداشت حذف می‌شوند.</p>
           <p>• وضعیت، لاگ موفقیت/خطا و پیام آزمایشی در همین صفحه و در کارت تلگرام قابل پیگیری است.</p>
-          <p>• روی سرورهای رایگان (مثل Render) سرویس پس از بی‌کاری می‌خوابد؛ برای دقیق‌بودن ساعت اجرا می‌توانید یک سرویس cron بیرونی را به مسیر <span dir="ltr">POST /api/integrations/scheduler/tick</span> با هدر <span dir="ltr">x-cron-secret</span> وصل کنید.</p>
+          <p>• مسیر cron ابری <span dir="ltr">GET /api/cron/backup</span> با هدر <span dir="ltr">Authorization: Bearer CRON_SECRET</span> محافظت می‌شود؛ روی Vercel با تنظیم متغیر CRON_SECRET، خود وِرچِل هر شب (ورودی crons در vercel.json) آن را صدا می‌زند و تصمیم اجرا با تنظیمات همین پنل است (فعال بودن + سررسید). برای cron بیرونی، POST همان مسیر با هدر <span dir="ltr">x-cron-secret</span> هم پذیرفته است.</p>
+          <p>• نکتهٔ Service Account: حساب سرویس به‌طور پیش‌فرض فقط ۱۵ گیگابایت فضای خودش را دارد و فایل‌ها در Drive سرویس‌اکانت ذخیره می‌شوند؛ برای ذخیره در فضای شخصی، پوشهٔ مقصد را با ایمیل سرویس‌اکانت به اشتراک بگذارید یا پس از آپلود مالکیت فایل را با <span dir="ltr">permissions.create</span> و <span dir="ltr">transferOwnership: true</span> منتقل کنید (یا از Workspace با Domain-Wide Delegation).</p>
         </Guide>
 
         <div className="flex items-center justify-between rounded-lg border px-3 py-2.5">
@@ -479,6 +514,18 @@ function BackupTab({ ov, reload }: { ov: Overview; reload: () => void }) {
 
       <div className="rounded-xl border bg-card p-4">
         <h3 className="font-bold text-sm mb-3">سابقه اجرا</h3>
+        {lastSuccess && (
+          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-900">
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+            <span>
+              آخرین بکاپ موفق: <b><JDate d={lastSuccess.startedAt} time /></b>
+              {' — '}{formatFaNumber(lastSuccess.fileCount)} فایل ({fmtSize(lastSuccess.sizeBytes)})
+            </span>
+            {lastSuccess.files?.[0]?.link && (
+              <a href={lastSuccess.files[0].link} target="_blank" rel="noreferrer" className="text-emerald-700 underline">مشاهده فایل در Google Drive</a>
+            )}
+          </div>
+        )}
         <DataTable columns={cols} rows={data?.runs ?? []} rowKey={r => r.id} loading={!data} empty="هنوز بکاپی اجرا نشده است" />
       </div>
     </div>
@@ -772,6 +819,328 @@ function TelegramTab({ ov, reload }: { ov: Overview; reload: () => void }) {
               />
             </Field>
           ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ═══════════════ ورود با گوگل ═══════════════
+// فاز انتقال تنظیمات — این بخش از «پنل مدیریت داده‌ها» به صفحه یکپارچه‌سازی‌ها منتقل شد
+// منطق پشت‌صحنه (API و مدل‌های Setting) دست‌نخورده باقی مانده است — فقط مکان UI تغییر کرده است
+
+type GoogleAuthConfig = { enabled: boolean; clientId: string; secretSet: boolean; redirectUri: string; source: 'env' | 'db' }
+
+function GoogleLoginTab() {
+  const { data, loading, reload } = useApiData<GoogleAuthConfig>('/api/admin/auth-google')
+  const [enabled, setEnabled] = useState(false)
+  const [clientId, setClientId] = useState('')
+  const [clientSecret, setClientSecret] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [dirty, setDirty] = useState(false)
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    if (data && !dirty) {
+      setEnabled(data.enabled)
+      setClientId(data.clientId)
+    }
+  }, [data, dirty])
+
+  const save = async () => {
+    setBusy(true)
+    try {
+      const payload: Record<string, unknown> = { enabled }
+      if (dirty && clientId !== data?.clientId) payload.clientId = clientId
+      if (clientSecret.trim()) payload.clientSecret = clientSecret.trim()
+      await apiFetch('/api/admin/auth-google', { method: 'PUT', body: JSON.stringify(payload) })
+      toast.success('تنظیمات ورود با گوگل ذخیره شد')
+      setClientSecret('')
+      setDirty(false)
+      reload()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'خطا در ذخیره تنظیمات')
+    } finally { setBusy(false) }
+  }
+
+  const copyRedirect = async () => {
+    if (!data?.redirectUri) return
+    try {
+      await navigator.clipboard.writeText(data.redirectUri)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch { toast.error('کپی ناموفق بود؛ آدرس را دستی کپی کنید') }
+  }
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <div className="rounded-xl border bg-card p-4 grid gap-4">
+        <div className="flex items-center gap-2 border-b pb-3">
+          <KeyRound className="h-4 w-4 text-emerald-700" aria-hidden />
+          <span className="text-sm font-bold">فعال‌سازی ورود با گوگل</span>
+        </div>
+        {loading ? (
+          <p className="text-sm text-muted-foreground">در حال بارگذاری…</p>
+        ) : (
+          <>
+            <label className="flex items-start gap-3 cursor-pointer">
+              <Switch checked={enabled} onCheckedChange={v => { setEnabled(v); setDirty(true) }} aria-label="ورود با گوگل" />
+              <span className="text-sm">
+                ورود کاربران با حساب گوگل
+                <span className="block text-[11px] text-muted-foreground mt-0.5">
+                  {enabled ? 'دکمه «ورود با گوگل» در صفحه ورود نمایش داده می‌شود.' : 'دکمه گوگل از صفحه ورود حذف می‌شود.'}
+                </span>
+              </span>
+            </label>
+
+            <Field label="Client ID" hint="از Google Cloud Console → Credentials → OAuth 2.0 Client ID">
+              <Input dir="ltr" value={clientId} onChange={e => { setClientId(e.target.value); setDirty(true) }} placeholder="xxxxxxxx.apps.googleusercontent.com" />
+            </Field>
+            <Field label="Client Secret" hint={data?.secretSet ? 'یک secret ثبت شده — برای تغییر مقدار جدید وارد کنید (خالی بماند تا تغییر نکند)' : 'Secret کلاینت OAuth گوگل'}>
+              <Input dir="ltr" type="password" value={clientSecret} onChange={e => setClientSecret(e.target.value)} placeholder={data?.secretSet ? '•••••••• (ثبت شده)' : ''} />
+            </Field>
+            <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-[11px] text-amber-900 leading-5">
+              URI بازگشت برای ثبت در گوگل (Authorized redirect URIs):
+              <div className="mt-1.5 flex items-center gap-2">
+                <code className="flex-1 min-w-0 rounded bg-white border px-2 py-1 text-[11px] overflow-x-auto" dir="ltr">{data?.redirectUri ?? '—'}</code>
+                <Button type="button" variant="outline" size="sm" className="h-7 shrink-0" onClick={copyRedirect}>{copied ? 'کپی شد' : 'کپی'}</Button>
+              </div>
+              {data?.source === 'env' && <p className="mt-2">شناسه و رمز از متغیرهای محیطی (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET) خوانده می‌شود و مقادیر پنل نادیده گرفته می‌شوند.</p>}
+            </div>
+            <div className="flex justify-end">
+              <Button onClick={save} disabled={busy || (!dirty && !clientSecret.trim())}>{busy ? 'در حال ذخیره…' : 'ذخیره تغییرات'}</Button>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="rounded-xl border bg-card p-4 grid gap-3 text-xs leading-6 text-muted-foreground">
+        <div className="flex items-center gap-2 border-b pb-3 text-sm font-bold text-stone-700">
+          <Globe className="h-4 w-4 text-emerald-700" aria-hidden />
+          راهنمای راه‌اندازی
+        </div>
+        <ol className="grid gap-2 list-decimal pr-5">
+          <li>در <span dir="ltr">console.cloud.google.com</span> یک پروژه بسازید و به «APIs & Services → Credentials» بروید.</li>
+          <li>«OAuth client ID» با نوع <span dir="ltr">Web application</span> بسازید و در بخش Authorized redirect URIs آدرس کپی‌شده بالا را ثبت کنید.</li>
+          <li>Client ID و Client Secret را در همین فرم وارد و ذخیره کنید (یا به‌جای آن متغیرهای محیطی <span dir="ltr">GOOGLE_CLIENT_ID</span> / <span dir="ltr">GOOGLE_CLIENT_SECRET</span> را تنظیم کنید).</li>
+          <li>کلید «ورود کاربران با حساب گوگل» را روشن کنید؛ دکمه گوگل فوراً در صفحه ورود ظاهر می‌شود.</li>
+        </ol>
+        <div className="rounded-lg bg-stone-50 border p-3 leading-6">
+          <span className="font-bold text-stone-700">کاربران جدید گوگل:</span>{' '}
+          با اولین ورود، حسابی با نقش پیش‌فرض «کاربر آنلاین» ساخته می‌شود که فقط داشبورد، فروشگاه و سفارش‌ها را می‌بیند؛
+          مدیر می‌تواند از تب «کاربران و نقش‌ها» نقش آن‌ها را تغییر دهد. ورود با شماره موبایل برای این حساب‌ها غیرفعال است (فقط ورود با گوگل).
+        </div>
+        <div className="rounded-lg bg-stone-50 border p-3 leading-6">
+          <span className="font-bold text-stone-700">خروج از حساب:</span>{' '}
+          روی آواتار در هدر → «خروج از حساب».
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ═══════════════ ووکامرس ═══════════════
+// فاز یکپارچه‌سازی ووکامرس — اتصال به سایت وردپرسی برای همگام‌سازی محصولات، سفارش‌ها و مشتریان
+
+function WooTab({ user }: { user: SessionUserLike }) {
+  const { data, reload } = useApiData<WooConfigView>('/api/integrations/woocommerce')
+  const c = data
+  const [siteUrl, setSiteUrl] = useState('')
+  const [consumerKey, setConsumerKey] = useState('')
+  const [consumerSecret, setConsumerSecret] = useState('')
+  const [syncEnabled, setSyncEnabled] = useState(false)
+  const [intervalMin, setIntervalMin] = useState('60')
+  const [multiplier, setMultiplier] = useState('1')
+  const [busy, setBusy] = useState<string | null>(null)
+  const [initd, setInitd] = useState(false)
+  const [syncResult, setSyncResult] = useState<{ ok: boolean; message: string } | null>(null)
+
+  useEffect(() => {
+    if (c?.configured && !initd) {
+      setSiteUrl(c.siteUrl ?? '')
+      setConsumerKey(c.consumerKey ?? '')
+      setSyncEnabled(c.syncEnabled ?? false)
+      setIntervalMin(String(c.syncIntervalMinutes ?? 60))
+      setMultiplier(String(c.priceMultiplier ?? 1))
+      setInitd(true)
+    }
+  }, [c, initd])
+
+  const save = async () => {
+    setBusy('save')
+    try {
+      await apiFetch('/api/integrations/woocommerce', {
+        method: 'PUT',
+        body: JSON.stringify({
+          siteUrl: siteUrl.trim(),
+          consumerKey: consumerKey.trim(),
+          ...(consumerSecret.trim() ? { consumerSecret: consumerSecret.trim() } : {}),
+          syncEnabled,
+          syncIntervalMinutes: Number(intervalMin) || 0,
+          priceMultiplier: Number(multiplier) || 1,
+        }),
+      })
+      toast.success('تنظیمات ووکامرس ذخیره شد')
+      setConsumerSecret('')
+      reload()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'خطا در ذخیره')
+    } finally { setBusy(null) }
+  }
+
+  const doTest = async () => {
+    setBusy('test')
+    try {
+      const res = await apiFetch<{ ok: boolean; message: string }>('/api/integrations/woocommerce', {
+        method: 'POST', body: JSON.stringify({ action: 'test' }),
+      })
+      if (res.ok) toast.success(res.message)
+      else toast.error(res.message, { duration: 8000 })
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'خطا در آزمایش اتصال')
+    } finally { setBusy(null) }
+  }
+
+  const doSync = async (scope: 'all' | 'products' | 'customers' | 'orders') => {
+    setBusy('sync-' + scope)
+    setSyncResult(null)
+    try {
+      const res = await apiFetch<{ ok: boolean; message: string }>('/api/integrations/woocommerce', {
+        method: 'POST', body: JSON.stringify({ action: 'sync', scope }),
+      })
+      setSyncResult({ ok: res.ok, message: res.message })
+      if (res.ok) toast.success(res.message)
+      else toast.error(res.message, { duration: 8000 })
+      reload()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'خطا در همگام‌سازی')
+    } finally { setBusy(null) }
+  }
+
+  const stats = c?.stats
+  const totalSynced = stats
+    ? stats.products.created + stats.products.updated + stats.customers.created + stats.customers.updated + stats.orders.created
+    : 0
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <div className="rounded-xl border bg-card p-4 space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold text-sm flex items-center gap-2"><ShoppingBag className="h-4 w-4 text-emerald-600" /> اتصال ووکامرس (سایت وردپرسی)</h3>
+          <ConnBadge connected={Boolean(c?.configured)} connectedText="تنظیم شده" disconnectedText="تنظیم نشده" />
+        </div>
+
+        <Guide title="پیش‌نیازهای سمت وردپرس (۴ قدم)">
+          <p>۱) ووکامرس باید روی HTTPS فعال باشد — سامانه فقط آدرس <span dir="ltr">https://</span> را می‌پذیرد (ووکامرس نیز فقط HTTPS را می‌پذیرد).</p>
+          <p>۲) در پیشخوان وردپرس به مسیر <b>ووکامرس &gt; تنظیمات &gt; پیشرفته &gt; REST API</b> بروید و یک کلید جدید با دسترسی <b>Read/Write</b> بسازید.</p>
+          <p>۳) اطلاعات زیر را کپی کنید: <b>Consumer Key</b> (با <span dir="ltr">ck_</span> شروع می‌شود) و <b>Consumer Secret</b> (با <span dir="ltr">cs_</span> شروع می‌شود).</p>
+          <p>۴) آدرس سایت وردپرسی (مثل <span dir="ltr">https://yourstore.com</span>) را در فرم زیر وارد کنید.</p>
+          <p>نکتهٔ قیمت: مبالغ ووکامرس با «ضریب تبدیل به ریال» ضرب می‌شوند — اگر قیمت‌های سایت تومان است، ۱۰ بگذارید؛ اگر ریال است، ۱.</p>
+        </Guide>
+
+        <Field label="آدرس سایت وردپرسی" required hint="ریشهٔ سایت با https — مثال: https://yourstore.com">
+          <Input dir="ltr" value={siteUrl} onChange={e => setSiteUrl(e.target.value)} placeholder="https://yourstore.com" />
+        </Field>
+        <Field label="Consumer Key" required hint={c?.configured ? `ذخیره‌شده: ${c.consumerKey}` : 'از REST API ووکامرس — با ck_ شروع می‌شود'}>
+          <Input dir="ltr" value={consumerKey} onChange={e => setConsumerKey(e.target.value)} placeholder="ck_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" />
+        </Field>
+        <Field label="Consumer Secret" hint={c?.secretSet ? 'یک secret ثبت شده و رمزنگاری‌شده نگهداری می‌شود — برای تغییر مقدار جدید وارد کنید' : 'با cs_ شروع می‌شود — پس از ذخیره، رمزنگاری‌شده نگهداری و دیگر نمایش داده نمی‌شود'} required={!c?.configured}>
+          <Input dir="ltr" type="password" value={consumerSecret} onChange={e => setConsumerSecret(e.target.value)} placeholder={c?.secretSet ? '•••••••• (ثبت شده)' : 'cs_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'} />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="ضریب تبدیل قیمت به ریال" hint="۱ = ریال | ۱۰ = تومان به ریال">
+            <Input type="number" min={1} value={multiplier} onChange={e => setMultiplier(e.target.value)} />
+          </Field>
+          <Field label="بازه همگام‌سازی خودکار (دقیقه)" hint="با روشن‌کردن سوییچ زیر فعال می‌شود">
+            <Input type="number" min={0} value={intervalMin} onChange={e => setIntervalMin(e.target.value)} />
+          </Field>
+        </div>
+        <div className="flex items-center justify-between rounded-lg border px-3 py-2.5">
+          <span className="text-sm font-medium">
+            همگام‌سازی خودکار فعال باشد
+            <span className="block text-[11px] text-muted-foreground mt-0.5">
+              از طریق cron — روی Vercel مسیر <span dir="ltr">/api/cron/woo-sync</span> با CRON_SECRET فراخوانی می‌شود
+            </span>
+          </span>
+          <Switch checked={syncEnabled} onCheckedChange={setSyncEnabled} />
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={save} disabled={busy === 'save'}>
+            {busy === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : null} ذخیره تنظیمات
+          </Button>
+          <Button variant="outline" onClick={doTest} disabled={busy === 'test' || !c?.configured}>
+            {busy === 'test' ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />} تست اتصال
+          </Button>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <div className="rounded-xl border bg-card p-4 space-y-3">
+          <h3 className="font-bold text-sm">همگام‌سازی دستی</h3>
+          <p className="text-xs text-muted-foreground">محصولات بر اساس SKU و مشتریان بر اساس شناسهٔ ووکامرس به‌روزرسانی می‌شوند؛ سفارش‌های قبلی دوباره ساخته نمی‌شوند. قلم سفارش با SKU ناشناخته رد و در یادداشت سفارش شمرده می‌شود.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => doSync('all')} disabled={busy !== null}>
+              {busy === 'sync-all' ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShoppingBag className="h-4 w-4" />} همگام‌سازی کامل
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => doSync('products')} disabled={busy !== null}>
+              {busy === 'sync-products' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} فقط محصولات
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => doSync('customers')} disabled={busy !== null}>
+              {busy === 'sync-customers' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} فقط مشتریان
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => doSync('orders')} disabled={busy !== null}>
+              {busy === 'sync-orders' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} فقط سفارش‌ها
+            </Button>
+          </div>
+          {syncResult && (
+            <div className={`rounded-lg border px-3 py-2 text-xs ${syncResult.ok ? 'border-emerald-200 bg-emerald-50/60 text-emerald-900' : 'border-rose-200 bg-rose-50/60 text-rose-900'}`}>
+              {syncResult.message}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-xl border bg-card p-4 space-y-3">
+          <h3 className="font-bold text-sm">وضعیت همگام‌سازی</h3>
+          {c?.configured ? (
+            <div className="grid gap-2 text-xs">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                <span>
+                  آخرین همگام‌سازی موفق:{' '}
+                  <b>{c.lastSyncAt ? <JDate d={c.lastSyncAt} time /> : 'هنوز اجرا نشده'}</b>
+                  {c.lastSyncAt ? ` — مجموع ${formatFaNumber(totalSynced)} آیتم همگام‌شده` : ''}
+                </span>
+              </div>
+              {c.nextSyncAt && c.syncEnabled && (
+                <p className="text-muted-foreground">اجرای بعدی خودکار: <JDate d={c.nextSyncAt} time /></p>
+              )}
+              {stats && (
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  <div className="rounded-lg border px-2 py-1.5 text-center">
+                    <div className="font-bold text-sm">{formatFaNumber(stats.products.created + stats.products.updated)}</div>
+                    <div className="text-[10px] text-muted-foreground">محصول</div>
+                  </div>
+                  <div className="rounded-lg border px-2 py-1.5 text-center">
+                    <div className="font-bold text-sm">{formatFaNumber(stats.customers.created + stats.customers.updated)}</div>
+                    <div className="text-[10px] text-muted-foreground">مشتری</div>
+                  </div>
+                  <div className="rounded-lg border px-2 py-1.5 text-center">
+                    <div className="font-bold text-sm">{formatFaNumber(stats.orders.created)}</div>
+                    <div className="text-[10px] text-muted-foreground">سفارش</div>
+                  </div>
+                </div>
+              )}
+              {stats?.errors && stats.errors.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-2 py-1.5 text-amber-900 leading-5">
+                  خطاهای آخرین اجرا: {stats.errors.join(' | ')}
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">هنوز تنظیمی ذخیره نشده — فرم سمت راست را کامل کنید.</p>
+          )}
+          <p className="text-[11px] text-stone-400">عملیات با مجوز {user.roleLabels?.join('، ')} و ثبت در سوابق سیستم انجام می‌شود.</p>
         </div>
       </div>
     </div>
@@ -1109,7 +1478,7 @@ function LogsTab() {
 
   const cols: Col<LogRow>[] = [
     { key: 'level', header: 'سطح', cell: r => r.level === 'ERROR' ? <Badge className="bg-rose-100 text-rose-800">خطا</Badge> : r.level === 'WARN' ? <Badge className="bg-amber-100 text-amber-800">هشدار</Badge> : <Badge variant="outline">اطلاع</Badge> },
-    { key: 'integration', header: 'یکپارچه‌سازی', cell: r => ({ google: 'Google', sheets: 'Sheets', telegram: 'تلگرام', ai: 'AI', backup: 'بکاپ', scheduler: 'اسکجولر' })[r.integration] ?? r.integration },
+    { key: 'integration', header: 'یکپارچه‌سازی', cell: r => ({ google: 'Google', sheets: 'Sheets', telegram: 'تلگرام', ai: 'AI', backup: 'بکاپ', scheduler: 'اسکجولر', woocommerce: 'ووکامرس' })[r.integration] ?? r.integration },
     { key: 'event', header: 'رویداد', cell: r => <span dir="ltr" className="text-xs font-mono">{r.event}</span> },
     { key: 'message', header: 'پیام', cell: r => <span className="text-xs line-clamp-2">{r.message}</span> },
     { key: 'createdAt', header: 'زمان', cell: r => <JDate d={r.createdAt} time /> },
@@ -1130,6 +1499,7 @@ function LogsTab() {
               <SelectItem value="ai">AI</SelectItem>
               <SelectItem value="backup">بکاپ</SelectItem>
               <SelectItem value="scheduler">اسکجولر</SelectItem>
+              <SelectItem value="woocommerce">ووکامرس</SelectItem>
             </SelectContent>
           </Select>
           <Button variant="outline" size="sm" onClick={reload}><RefreshCw className="h-3.5 w-3.5" /></Button>
