@@ -4,6 +4,10 @@
     {
       "path": "/api/cron/backup",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/woo-sync",
+      "schedule": "0 * * * *"
     }
   ]
 }

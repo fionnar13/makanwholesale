@@ -15,12 +15,32 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import {
   CloudUpload, FileSpreadsheet, Send, Sparkles, DatabaseBackup, ArrowUpDown, ScrollText,
   RefreshCw, CheckCircle2, XCircle, Loader2, Plug, HelpCircle, KeyRound, Download, Upload, Bot, Globe,
+  ShoppingBag,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
 // ─── انواع داده از API ───
 
 type DatasetInfo = { key: string; label: string; exportOnly: boolean }
+// نمای پیکربندی ووکامرس از API — secret هرگز برنمی‌گردد (فاز یکپارچه‌سازی ووکامرس)
+type WooConfigView = {
+  configured: boolean
+  siteUrl?: string
+  consumerKey?: string
+  secretSet?: boolean
+  syncEnabled?: boolean
+  syncIntervalMinutes?: number
+  priceMultiplier?: number
+  lastSyncAt?: string | null
+  nextSyncAt?: string | null
+  stats?: WooStats
+}
+type WooStats = {
+  products: { created: number; updated: number; skipped: number }
+  customers: { created: number; updated: number; skipped: number }
+  orders: { created: number; updated: number; skipped: number }
+  errors?: string[]
+}
 type Overview = {
   google: {
     mode: 'oauth' | 'service'
@@ -90,6 +110,8 @@ export default function IntegrationsView({ user }: { user: SessionUserLike }) {
   const { data: ov, loading, reload } = useApiData<Overview>('/api/integrations')
   // وضعیت کلید فعال‌سازی ورود با گوگل — برای کارت خلاصه (فاز انتقال تنظیمات گوگل به این صفحه)
   const { data: gAuth } = useApiData<{ enabled: boolean }>('/api/admin/auth-google')
+  // وضعیت ووکامرس — برای کارت خلاصه (فاز یکپارچه‌سازی ووکامرس)
+  const { data: woo } = useApiData<WooConfigView>('/api/integrations/woocommerce')
   const [tab, setTab] = useState('drive')
   const googleLoginEnabled = gAuth?.enabled ?? undefined
 
@@ -109,6 +131,7 @@ export default function IntegrationsView({ user }: { user: SessionUserLike }) {
         <StatusCard icon={Sparkles} label="هوش مصنوعی" connected={ov?.ai.connected} hint="پاسخ مدیریتی، خلاصه و دسته‌بندی خودکار" onClick={() => setTab('ai')} />
         <StatusCard icon={DatabaseBackup} label="بکاپ خودکار" connected={ov?.backup.enabled} connectedText="فعال" disconnectedText="خاموش" hint={ov?.backup.nextRunAt ? `اجرای بعدی: ${new Date(ov.backup.nextRunAt).toLocaleString('fa-IR')}` : 'برنامه‌ریزی نشده'} onClick={() => setTab('backup')} />
         <StatusCard icon={KeyRound} label="ورود با گوگل" connected={googleLoginEnabled} connectedText="فعال" disconnectedText="غیرفعال" hint="تنظیمات OAuth ورود کاربران با حساب گوگل" onClick={() => setTab('google-login')} />
+        <StatusCard icon={ShoppingBag} label="ووکامرس" connected={woo?.configured ? (woo.syncEnabled ?? undefined) : false} connectedText="همگام‌سازی فعال" disconnectedText={woo?.configured ? 'خاموش' : 'تنظیم نشده'} hint={woo?.configured ? woo.siteUrl : 'اتصال به سایت وردپرسی/ووکامرسی'} onClick={() => setTab('woocommerce')} />
       </div>
 
       <Tabs value={tab} onValueChange={setTab}>
@@ -119,6 +142,7 @@ export default function IntegrationsView({ user }: { user: SessionUserLike }) {
           <TabsTrigger value="telegram" className="gap-1.5"><Send className="h-3.5 w-3.5" /> تلگرام</TabsTrigger>
           <TabsTrigger value="ai" className="gap-1.5"><Sparkles className="h-3.5 w-3.5" /> هوش مصنوعی</TabsTrigger>
           <TabsTrigger value="google-login" className="gap-1.5"><KeyRound className="h-3.5 w-3.5" /> ورود با گوگل</TabsTrigger>
+          <TabsTrigger value="woocommerce" className="gap-1.5"><ShoppingBag className="h-3.5 w-3.5" /> ووکامرس</TabsTrigger>
           <TabsTrigger value="data" className="gap-1.5"><ArrowUpDown className="h-3.5 w-3.5" /> ورود و خروج داده</TabsTrigger>
           <TabsTrigger value="logs" className="gap-1.5"><ScrollText className="h-3.5 w-3.5" /> لاگ‌ها</TabsTrigger>
         </TabsList>
@@ -129,6 +153,7 @@ export default function IntegrationsView({ user }: { user: SessionUserLike }) {
         <TabsContent value="telegram" className="mt-4">{ov && <TelegramTab ov={ov} reload={reload} />}</TabsContent>
         <TabsContent value="ai" className="mt-4">{ov && <AiTab ov={ov} reload={reload} />}</TabsContent>
         <TabsContent value="google-login" className="mt-4"><GoogleLoginTab /></TabsContent>
+        <TabsContent value="woocommerce" className="mt-4"><WooTab user={user} /></TabsContent>
         <TabsContent value="data" className="mt-4">{ov && <DataTab ov={ov} user={user} />}</TabsContent>
         <TabsContent value="logs" className="mt-4"><LogsTab /></TabsContent>
       </Tabs>
@@ -914,6 +939,214 @@ function GoogleLoginTab() {
   )
 }
 
+// ═══════════════ ووکامرس ═══════════════
+// فاز یکپارچه‌سازی ووکامرس — اتصال به سایت وردپرسی برای همگام‌سازی محصولات، سفارش‌ها و مشتریان
+
+function WooTab({ user }: { user: SessionUserLike }) {
+  const { data, reload } = useApiData<WooConfigView>('/api/integrations/woocommerce')
+  const c = data
+  const [siteUrl, setSiteUrl] = useState('')
+  const [consumerKey, setConsumerKey] = useState('')
+  const [consumerSecret, setConsumerSecret] = useState('')
+  const [syncEnabled, setSyncEnabled] = useState(false)
+  const [intervalMin, setIntervalMin] = useState('60')
+  const [multiplier, setMultiplier] = useState('1')
+  const [busy, setBusy] = useState<string | null>(null)
+  const [initd, setInitd] = useState(false)
+  const [syncResult, setSyncResult] = useState<{ ok: boolean; message: string } | null>(null)
+
+  useEffect(() => {
+    if (c?.configured && !initd) {
+      setSiteUrl(c.siteUrl ?? '')
+      setConsumerKey(c.consumerKey ?? '')
+      setSyncEnabled(c.syncEnabled ?? false)
+      setIntervalMin(String(c.syncIntervalMinutes ?? 60))
+      setMultiplier(String(c.priceMultiplier ?? 1))
+      setInitd(true)
+    }
+  }, [c, initd])
+
+  const save = async () => {
+    setBusy('save')
+    try {
+      await apiFetch('/api/integrations/woocommerce', {
+        method: 'PUT',
+        body: JSON.stringify({
+          siteUrl: siteUrl.trim(),
+          consumerKey: consumerKey.trim(),
+          ...(consumerSecret.trim() ? { consumerSecret: consumerSecret.trim() } : {}),
+          syncEnabled,
+          syncIntervalMinutes: Number(intervalMin) || 0,
+          priceMultiplier: Number(multiplier) || 1,
+        }),
+      })
+      toast.success('تنظیمات ووکامرس ذخیره شد')
+      setConsumerSecret('')
+      reload()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'خطا در ذخیره')
+    } finally { setBusy(null) }
+  }
+
+  const doTest = async () => {
+    setBusy('test')
+    try {
+      const res = await apiFetch<{ ok: boolean; message: string }>('/api/integrations/woocommerce', {
+        method: 'POST', body: JSON.stringify({ action: 'test' }),
+      })
+      if (res.ok) toast.success(res.message)
+      else toast.error(res.message, { duration: 8000 })
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'خطا در آزمایش اتصال')
+    } finally { setBusy(null) }
+  }
+
+  const doSync = async (scope: 'all' | 'products' | 'customers' | 'orders') => {
+    setBusy('sync-' + scope)
+    setSyncResult(null)
+    try {
+      const res = await apiFetch<{ ok: boolean; message: string }>('/api/integrations/woocommerce', {
+        method: 'POST', body: JSON.stringify({ action: 'sync', scope }),
+      })
+      setSyncResult({ ok: res.ok, message: res.message })
+      if (res.ok) toast.success(res.message)
+      else toast.error(res.message, { duration: 8000 })
+      reload()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'خطا در همگام‌سازی')
+    } finally { setBusy(null) }
+  }
+
+  const stats = c?.stats
+  const totalSynced = stats
+    ? stats.products.created + stats.products.updated + stats.customers.created + stats.customers.updated + stats.orders.created
+    : 0
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <div className="rounded-xl border bg-card p-4 space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold text-sm flex items-center gap-2"><ShoppingBag className="h-4 w-4 text-emerald-600" /> اتصال ووکامرس (سایت وردپرسی)</h3>
+          <ConnBadge connected={Boolean(c?.configured)} connectedText="تنظیم شده" disconnectedText="تنظیم نشده" />
+        </div>
+
+        <Guide title="پیش‌نیازهای سمت وردپرس (۴ قدم)">
+          <p>۱) ووکامرس باید روی HTTPS فعال باشد — سامانه فقط آدرس <span dir="ltr">https://</span> را می‌پذیرد (ووکامرس نیز فقط HTTPS را می‌پذیرد).</p>
+          <p>۲) در پیشخوان وردپرس به مسیر <b>ووکامرس &gt; تنظیمات &gt; پیشرفته &gt; REST API</b> بروید و یک کلید جدید با دسترسی <b>Read/Write</b> بسازید.</p>
+          <p>۳) اطلاعات زیر را کپی کنید: <b>Consumer Key</b> (با <span dir="ltr">ck_</span> شروع می‌شود) و <b>Consumer Secret</b> (با <span dir="ltr">cs_</span> شروع می‌شود).</p>
+          <p>۴) آدرس سایت وردپرسی (مثل <span dir="ltr">https://yourstore.com</span>) را در فرم زیر وارد کنید.</p>
+          <p>نکتهٔ قیمت: مبالغ ووکامرس با «ضریب تبدیل به ریال» ضرب می‌شوند — اگر قیمت‌های سایت تومان است، ۱۰ بگذارید؛ اگر ریال است، ۱.</p>
+        </Guide>
+
+        <Field label="آدرس سایت وردپرسی" required hint="ریشهٔ سایت با https — مثال: https://yourstore.com">
+          <Input dir="ltr" value={siteUrl} onChange={e => setSiteUrl(e.target.value)} placeholder="https://yourstore.com" />
+        </Field>
+        <Field label="Consumer Key" required hint={c?.configured ? `ذخیره‌شده: ${c.consumerKey}` : 'از REST API ووکامرس — با ck_ شروع می‌شود'}>
+          <Input dir="ltr" value={consumerKey} onChange={e => setConsumerKey(e.target.value)} placeholder="ck_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" />
+        </Field>
+        <Field label="Consumer Secret" hint={c?.secretSet ? 'یک secret ثبت شده و رمزنگاری‌شده نگهداری می‌شود — برای تغییر مقدار جدید وارد کنید' : 'با cs_ شروع می‌شود — پس از ذخیره، رمزنگاری‌شده نگهداری و دیگر نمایش داده نمی‌شود'} required={!c?.configured}>
+          <Input dir="ltr" type="password" value={consumerSecret} onChange={e => setConsumerSecret(e.target.value)} placeholder={c?.secretSet ? '•••••••• (ثبت شده)' : 'cs_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'} />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="ضریب تبدیل قیمت به ریال" hint="۱ = ریال | ۱۰ = تومان به ریال">
+            <Input type="number" min={1} value={multiplier} onChange={e => setMultiplier(e.target.value)} />
+          </Field>
+          <Field label="بازه همگام‌سازی خودکار (دقیقه)" hint="با روشن‌کردن سوییچ زیر فعال می‌شود">
+            <Input type="number" min={0} value={intervalMin} onChange={e => setIntervalMin(e.target.value)} />
+          </Field>
+        </div>
+        <div className="flex items-center justify-between rounded-lg border px-3 py-2.5">
+          <span className="text-sm font-medium">
+            همگام‌سازی خودکار فعال باشد
+            <span className="block text-[11px] text-muted-foreground mt-0.5">
+              از طریق cron — روی Vercel مسیر <span dir="ltr">/api/cron/woo-sync</span> با CRON_SECRET فراخوانی می‌شود
+            </span>
+          </span>
+          <Switch checked={syncEnabled} onCheckedChange={setSyncEnabled} />
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={save} disabled={busy === 'save'}>
+            {busy === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : null} ذخیره تنظیمات
+          </Button>
+          <Button variant="outline" onClick={doTest} disabled={busy === 'test' || !c?.configured}>
+            {busy === 'test' ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />} تست اتصال
+          </Button>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <div className="rounded-xl border bg-card p-4 space-y-3">
+          <h3 className="font-bold text-sm">همگام‌سازی دستی</h3>
+          <p className="text-xs text-muted-foreground">محصولات بر اساس SKU و مشتریان بر اساس شناسهٔ ووکامرس به‌روزرسانی می‌شوند؛ سفارش‌های قبلی دوباره ساخته نمی‌شوند. قلم سفارش با SKU ناشناخته رد و در یادداشت سفارش شمرده می‌شود.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => doSync('all')} disabled={busy !== null}>
+              {busy === 'sync-all' ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShoppingBag className="h-4 w-4" />} همگام‌سازی کامل
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => doSync('products')} disabled={busy !== null}>
+              {busy === 'sync-products' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} فقط محصولات
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => doSync('customers')} disabled={busy !== null}>
+              {busy === 'sync-customers' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} فقط مشتریان
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => doSync('orders')} disabled={busy !== null}>
+              {busy === 'sync-orders' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} فقط سفارش‌ها
+            </Button>
+          </div>
+          {syncResult && (
+            <div className={`rounded-lg border px-3 py-2 text-xs ${syncResult.ok ? 'border-emerald-200 bg-emerald-50/60 text-emerald-900' : 'border-rose-200 bg-rose-50/60 text-rose-900'}`}>
+              {syncResult.message}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-xl border bg-card p-4 space-y-3">
+          <h3 className="font-bold text-sm">وضعیت همگام‌سازی</h3>
+          {c?.configured ? (
+            <div className="grid gap-2 text-xs">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                <span>
+                  آخرین همگام‌سازی موفق:{' '}
+                  <b>{c.lastSyncAt ? <JDate d={c.lastSyncAt} time /> : 'هنوز اجرا نشده'}</b>
+                  {c.lastSyncAt ? ` — مجموع ${formatFaNumber(totalSynced)} آیتم همگام‌شده` : ''}
+                </span>
+              </div>
+              {c.nextSyncAt && c.syncEnabled && (
+                <p className="text-muted-foreground">اجرای بعدی خودکار: <JDate d={c.nextSyncAt} time /></p>
+              )}
+              {stats && (
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  <div className="rounded-lg border px-2 py-1.5 text-center">
+                    <div className="font-bold text-sm">{formatFaNumber(stats.products.created + stats.products.updated)}</div>
+                    <div className="text-[10px] text-muted-foreground">محصول</div>
+                  </div>
+                  <div className="rounded-lg border px-2 py-1.5 text-center">
+                    <div className="font-bold text-sm">{formatFaNumber(stats.customers.created + stats.customers.updated)}</div>
+                    <div className="text-[10px] text-muted-foreground">مشتری</div>
+                  </div>
+                  <div className="rounded-lg border px-2 py-1.5 text-center">
+                    <div className="font-bold text-sm">{formatFaNumber(stats.orders.created)}</div>
+                    <div className="text-[10px] text-muted-foreground">سفارش</div>
+                  </div>
+                </div>
+              )}
+              {stats?.errors && stats.errors.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-2 py-1.5 text-amber-900 leading-5">
+                  خطاهای آخرین اجرا: {stats.errors.join(' | ')}
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">هنوز تنظیمی ذخیره نشده — فرم سمت راست را کامل کنید.</p>
+          )}
+          <p className="text-[11px] text-stone-400">عملیات با مجوز {user.roleLabels?.join('، ')} و ثبت در سوابق سیستم انجام می‌شود.</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ═══════════════ هوش مصنوعی ═══════════════
 
 function AiTab({ ov, reload }: { ov: Overview; reload: () => void }) {
@@ -1245,7 +1478,7 @@ function LogsTab() {
 
   const cols: Col<LogRow>[] = [
     { key: 'level', header: 'سطح', cell: r => r.level === 'ERROR' ? <Badge className="bg-rose-100 text-rose-800">خطا</Badge> : r.level === 'WARN' ? <Badge className="bg-amber-100 text-amber-800">هشدار</Badge> : <Badge variant="outline">اطلاع</Badge> },
-    { key: 'integration', header: 'یکپارچه‌سازی', cell: r => ({ google: 'Google', sheets: 'Sheets', telegram: 'تلگرام', ai: 'AI', backup: 'بکاپ', scheduler: 'اسکجولر' })[r.integration] ?? r.integration },
+    { key: 'integration', header: 'یکپارچه‌سازی', cell: r => ({ google: 'Google', sheets: 'Sheets', telegram: 'تلگرام', ai: 'AI', backup: 'بکاپ', scheduler: 'اسکجولر', woocommerce: 'ووکامرس' })[r.integration] ?? r.integration },
     { key: 'event', header: 'رویداد', cell: r => <span dir="ltr" className="text-xs font-mono">{r.event}</span> },
     { key: 'message', header: 'پیام', cell: r => <span className="text-xs line-clamp-2">{r.message}</span> },
     { key: 'createdAt', header: 'زمان', cell: r => <JDate d={r.createdAt} time /> },
@@ -1266,6 +1499,7 @@ function LogsTab() {
               <SelectItem value="ai">AI</SelectItem>
               <SelectItem value="backup">بکاپ</SelectItem>
               <SelectItem value="scheduler">اسکجولر</SelectItem>
+              <SelectItem value="woocommerce">ووکامرس</SelectItem>
             </SelectContent>
           </Select>
           <Button variant="outline" size="sm" onClick={reload}><RefreshCw className="h-3.5 w-3.5" /></Button>
