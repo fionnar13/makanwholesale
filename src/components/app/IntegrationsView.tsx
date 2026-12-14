@@ -391,6 +391,9 @@ function BackupTab({ ov, reload }: { ov: Overview; reload: () => void }) {
     } finally { setBusy(null) }
   }
 
+  // آخرین اجرای موفق — برای نمایش «آخرین زمان بکاپ موفق و لینک فایل در Drive»
+  const lastSuccess = data?.runs?.find(r => r.status === 'SUCCESS') ?? null
+
   const cols: Col<BackupDetail['runs'][number]>[] = [
     { key: 'status', header: 'وضعیت', cell: r => r.status === 'SUCCESS' ? <Badge className="bg-emerald-100 text-emerald-800">موفق</Badge> : r.status === 'FAILED' ? <Badge className="bg-rose-100 text-rose-800">ناموفق</Badge> : <Badge variant="outline">در حال اجرا</Badge> },
     { key: 'trigger', header: 'نوع', cell: r => r.trigger === 'MANUAL' ? 'دستی' : 'خودکار' },
@@ -420,7 +423,8 @@ function BackupTab({ ov, reload }: { ov: Overview; reload: () => void }) {
           <p>• داده‌های انتخابی در فرمت انتخابی به Google Drive حساب متصل‌شده آپلود می‌شود.</p>
           <p>• اجرا هر بار پس از موفقیت، نسخه‌های قدیمی‌تر از سقف نگهداشت حذف می‌شوند.</p>
           <p>• وضعیت، لاگ موفقیت/خطا و پیام آزمایشی در همین صفحه و در کارت تلگرام قابل پیگیری است.</p>
-          <p>• روی سرورهای رایگان (مثل Render) سرویس پس از بی‌کاری می‌خوابد؛ برای دقیق‌بودن ساعت اجرا می‌توانید یک سرویس cron بیرونی را به مسیر <span dir="ltr">POST /api/integrations/scheduler/tick</span> با هدر <span dir="ltr">x-cron-secret</span> وصل کنید.</p>
+          <p>• مسیر cron ابری <span dir="ltr">GET /api/cron/backup</span> با هدر <span dir="ltr">Authorization: Bearer CRON_SECRET</span> محافظت می‌شود؛ روی Vercel با تنظیم متغیر CRON_SECRET، خود وِرچِل هر شب (ورودی crons در vercel.json) آن را صدا می‌زند و تصمیم اجرا با تنظیمات همین پنل است (فعال بودن + سررسید). برای cron بیرونی، POST همان مسیر با هدر <span dir="ltr">x-cron-secret</span> هم پذیرفته است.</p>
+          <p>• نکتهٔ Service Account: حساب سرویس به‌طور پیش‌فرض فقط ۱۵ گیگابایت فضای خودش را دارد و فایل‌ها در Drive سرویس‌اکانت ذخیره می‌شوند؛ برای ذخیره در فضای شخصی، پوشهٔ مقصد را با ایمیل سرویس‌اکانت به اشتراک بگذارید یا پس از آپلود مالکیت فایل را با <span dir="ltr">permissions.create</span> و <span dir="ltr">transferOwnership: true</span> منتقل کنید (یا از Workspace با Domain-Wide Delegation).</p>
         </Guide>
 
         <div className="flex items-center justify-between rounded-lg border px-3 py-2.5">
@@ -485,6 +489,18 @@ function BackupTab({ ov, reload }: { ov: Overview; reload: () => void }) {
 
       <div className="rounded-xl border bg-card p-4">
         <h3 className="font-bold text-sm mb-3">سابقه اجرا</h3>
+        {lastSuccess && (
+          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-900">
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+            <span>
+              آخرین بکاپ موفق: <b><JDate d={lastSuccess.startedAt} time /></b>
+              {' — '}{formatFaNumber(lastSuccess.fileCount)} فایل ({fmtSize(lastSuccess.sizeBytes)})
+            </span>
+            {lastSuccess.files?.[0]?.link && (
+              <a href={lastSuccess.files[0].link} target="_blank" rel="noreferrer" className="text-emerald-700 underline">مشاهده فایل در Google Drive</a>
+            )}
+          </div>
+        )}
         <DataTable columns={cols} rows={data?.runs ?? []} rowKey={r => r.id} loading={!data} empty="هنوز بکاپی اجرا نشده است" />
       </div>
     </div>
