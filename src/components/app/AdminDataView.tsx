@@ -15,7 +15,7 @@ import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tags, BadgeCheck, Warehouse, Users, Images, Settings2, Handshake, BadgeDollarSign, Calculator, ReceiptText, FileUp } from 'lucide-react'
-import { Plus, RefreshCw, Lock, Pencil, Trash2, ArrowUpRight, ImagePlus, Globe, Loader2, LayoutPanelTop, ChevronUp, ChevronDown, KeyRound, LogIn, Smartphone } from 'lucide-react'
+import { Plus, RefreshCw, Lock, Pencil, Trash2, ArrowUpRight, ImagePlus, Globe, Loader2, LayoutPanelTop, ChevronUp, ChevronDown, LogIn, Smartphone } from 'lucide-react'
 import { Slider } from '@/components/ui/slider'
 import { toast } from 'sonner'
 import { PartnersTab } from './PartnerReportView'
@@ -78,7 +78,6 @@ export default function AdminDataView({ user, go }: { user: SessionUserLike; go:
             <TabsTrigger value="import" className="gap-1.5"><FileUp className="h-3.5 w-3.5" /> ورود داده (Excel)</TabsTrigger>
             <TabsTrigger value="site" className="gap-1.5"><Globe className="h-3.5 w-3.5" /> وب‌سایت</TabsTrigger>
             <TabsTrigger value="banners" className="gap-1.5"><Images className="h-3.5 w-3.5" /> بنرهای فروشگاه</TabsTrigger>
-            <TabsTrigger value="google" className="gap-1.5"><KeyRound className="h-3.5 w-3.5" /> ورود با گوگل</TabsTrigger>
             <TabsTrigger value="login" className="gap-1.5"><LogIn className="h-3.5 w-3.5" /> صفحه ورود</TabsTrigger>
             <TabsTrigger value="settings" className="gap-1.5"><Settings2 className="h-3.5 w-3.5" /> تنظیمات</TabsTrigger>
           </>)}
@@ -114,7 +113,6 @@ export default function AdminDataView({ user, go }: { user: SessionUserLike; go:
           )}
           <TabsContent value="site" className="mt-4"><SiteSettingsTab /></TabsContent>
           <TabsContent value="banners" className="mt-4"><BannersTab /></TabsContent>
-          <TabsContent value="google" className="mt-4"><GoogleLoginTab /></TabsContent>
           <TabsContent value="login" className="mt-4"><LoginSettingsTab /></TabsContent>
           <TabsContent value="settings" className="mt-4"><SettingsTab /></TabsContent>
         </>)}
@@ -1343,117 +1341,6 @@ function BannerDialog({ open, banner, isNew, onClose, onDone }: {
   )
 }
 
-// ─── ورود با گوگل ───
-
-type GoogleConfig = { enabled: boolean; clientId: string; secretSet: boolean; redirectUri: string; source: 'env' | 'db' }
-
-function GoogleLoginTab() {
-  const { data, loading, reload } = useApiData<GoogleConfig>('/api/admin/auth-google')
-  const [enabled, setEnabled] = useState(false)
-  const [clientId, setClientId] = useState('')
-  const [clientSecret, setClientSecret] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [dirty, setDirty] = useState(false)
-  const [copied, setCopied] = useState(false)
-
-  useEffect(() => {
-    if (data && !dirty) {
-      setEnabled(data.enabled)
-      setClientId(data.clientId)
-    }
-  }, [data, dirty])
-
-  const save = async () => {
-    setBusy(true)
-    try {
-      const payload: Record<string, unknown> = { enabled }
-      if (dirty && clientId !== data?.clientId) payload.clientId = clientId
-      if (clientSecret.trim()) payload.clientSecret = clientSecret.trim()
-      await apiFetch('/api/admin/auth-google', { method: 'PUT', body: JSON.stringify(payload) })
-      toast.success('تنظیمات ورود با گوگل ذخیره شد')
-      setClientSecret('')
-      setDirty(false)
-      reload()
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'خطا در ذخیره تنظیمات')
-    } finally { setBusy(false) }
-  }
-
-  const copyRedirect = async () => {
-    if (!data?.redirectUri) return
-    try {
-      await navigator.clipboard.writeText(data.redirectUri)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch { toast.error('کپی ناموفق بود؛ آدرس را دستی کپی کنید') }
-  }
-
-  return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <div className="rounded-xl border bg-card p-4 grid gap-4">
-        <div className="flex items-center gap-2 border-b pb-3">
-          <KeyRound className="h-4 w-4 text-emerald-700" aria-hidden />
-          <span className="text-sm font-bold">فعال‌سازی ورود با گوگل</span>
-        </div>
-        {loading ? (
-          <p className="text-sm text-muted-foreground">در حال بارگذاری…</p>
-        ) : (
-          <>
-            <label className="flex items-start gap-3 cursor-pointer">
-              <Switch checked={enabled} onCheckedChange={v => { setEnabled(v); setDirty(true) }} aria-label="ورود با گوگل" />
-              <span className="text-sm">
-                ورود کاربران با حساب گوگل
-                <span className="block text-[11px] text-muted-foreground mt-0.5">
-                  {enabled ? 'دکمه «ورود با گوگل» در صفحه ورود نمایش داده می‌شود.' : 'دکمه گوگل از صفحه ورود حذف می‌شود.'}
-                </span>
-              </span>
-            </label>
-
-            <Field label="Client ID" hint="از Google Cloud Console → Credentials → OAuth 2.0 Client ID">
-              <Input dir="ltr" value={clientId} onChange={e => { setClientId(e.target.value); setDirty(true) }} placeholder="xxxxxxxx.apps.googleusercontent.com" />
-            </Field>
-            <Field label="Client Secret" hint={data?.secretSet ? 'یک secret ثبت شده — برای تغییر مقدار جدید وارد کنید (خالی بماند تا تغییر نکند)' : 'Secret کلاینت OAuth گوگل'}>
-              <Input dir="ltr" type="password" value={clientSecret} onChange={e => setClientSecret(e.target.value)} placeholder={data?.secretSet ? '•••••••• (ثبت شده)' : ''} />
-            </Field>
-            <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-[11px] text-amber-900 leading-5">
-              URI بازگشت برای ثبت در گوگل (Authorized redirect URIs):
-              <div className="mt-1.5 flex items-center gap-2">
-                <code className="flex-1 min-w-0 rounded bg-white border px-2 py-1 text-[11px] overflow-x-auto" dir="ltr">{data?.redirectUri ?? '—'}</code>
-                <Button type="button" variant="outline" size="sm" className="h-7 shrink-0" onClick={copyRedirect}>{copied ? 'کپی شد' : 'کپی'}</Button>
-              </div>
-              {data?.source === 'env' && <p className="mt-2">شناسه و رمز از متغیرهای محیطی (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET) خوانده می‌شود و مقادیر پنل نادیده گرفته می‌شوند.</p>}
-            </div>
-            <div className="flex justify-end">
-              <Button onClick={save} disabled={busy || (!dirty && !clientSecret.trim())}>{busy ? 'در حال ذخیره…' : 'ذخیره تغییرات'}</Button>
-            </div>
-          </>
-        )}
-      </div>
-
-      <div className="rounded-xl border bg-card p-4 grid gap-3 text-xs leading-6 text-muted-foreground">
-        <div className="flex items-center gap-2 border-b pb-3 text-sm font-bold text-stone-700">
-          <Globe className="h-4 w-4 text-emerald-700" aria-hidden />
-          راهنمای راه‌اندازی
-        </div>
-        <ol className="grid gap-2 list-decimal pr-5">
-          <li>در <span dir="ltr">console.cloud.google.com</span> یک پروژه بسازید و به «APIs & Services → Credentials» بروید.</li>
-          <li>«OAuth client ID» با نوع <span dir="ltr">Web application</span> بسازید و در بخش Authorized redirect URIs آدرس کپی‌شده بالا را ثبت کنید.</li>
-          <li>Client ID و Client Secret را در همین فرم وارد و ذخیره کنید (یا به‌جای آن متغیرهای محیطی <span dir="ltr">GOOGLE_CLIENT_ID</span> / <span dir="ltr">GOOGLE_CLIENT_SECRET</span> را تنظیم کنید).</li>
-          <li>کلید «ورود کاربران با حساب گوگل» را روشن کنید؛ دکمه گوگل فوراً در صفحه ورود ظاهر می‌شود.</li>
-        </ol>
-        <div className="rounded-lg bg-stone-50 border p-3 leading-6">
-          <span className="font-bold text-stone-700">کاربران جدید گوگل:</span>{' '}
-          با اولین ورود، حسابی با نقش پیش‌فرض «کاربر آنلاین» ساخته می‌شود که فقط داشبورد، فروشگاه و سفارش‌ها را می‌بیند؛
-          مدیر می‌تواند از تب «کاربران و نقش‌ها» نقش آن‌ها را تغییر دهد. ورود با شماره موبایل برای این حساب‌ها غیرفعال است (فقط ورود با گوگل).
-        </div>
-        <div className="rounded-lg bg-stone-50 border p-3 leading-6">
-          <span className="font-bold text-stone-700">خروج از حساب:</span>{' '}
-          روی آواتار در هدر → «خروج از حساب».
-        </div>
-      </div>
-    </div>
-  )
-}
 
 // ─── سفارشی‌سازی صفحه ورود (دو ستون قابل تنظیم) ───
 

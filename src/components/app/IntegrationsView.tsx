@@ -14,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import {
   CloudUpload, FileSpreadsheet, Send, Sparkles, DatabaseBackup, ArrowUpDown, ScrollText,
-  RefreshCw, CheckCircle2, XCircle, Loader2, Plug, HelpCircle, KeyRound, Download, Upload, Bot,
+  RefreshCw, CheckCircle2, XCircle, Loader2, Plug, HelpCircle, KeyRound, Download, Upload, Bot, Globe,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -88,7 +88,10 @@ function BackupHealthBanner({ health }: { health?: Overview['backup']['health'] 
 
 export default function IntegrationsView({ user }: { user: SessionUserLike }) {
   const { data: ov, loading, reload } = useApiData<Overview>('/api/integrations')
+  // وضعیت کلید فعال‌سازی ورود با گوگل — برای کارت خلاصه (فاز انتقال تنظیمات گوگل به این صفحه)
+  const { data: gAuth } = useApiData<{ enabled: boolean }>('/api/admin/auth-google')
   const [tab, setTab] = useState('drive')
+  const googleLoginEnabled = gAuth?.enabled ?? undefined
 
   return (
     <div>
@@ -99,12 +102,13 @@ export default function IntegrationsView({ user }: { user: SessionUserLike }) {
       />
 
       {/* کارت‌های خلاصه وضعیت */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 mb-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 mb-5">
         <StatusCard icon={CloudUpload} label="Google Drive" connected={ov?.google.connected} hint={ov?.google.connected ? (ov.google.mode === 'oauth' ? ov.google.accounts[0]?.email : ov.google.serviceAccountEmail ?? undefined) : 'برای بکاپ خودکار اتصال دهید'} onClick={() => setTab('drive')} />
         <StatusCard icon={FileSpreadsheet} label="Google Sheets" connected={ov?.sheets.connected} hint={ov?.sheets.connected ? ov.sheets.spreadsheetId : 'همگام‌سازی اکسل آنلاین'} onClick={() => setTab('sheets')} />
         <StatusCard icon={Send} label="تلگرام" connected={ov?.telegram.connected} hint="اطلاع‌رسانی رویدادها و ارسال گزارش" onClick={() => setTab('telegram')} />
         <StatusCard icon={Sparkles} label="هوش مصنوعی" connected={ov?.ai.connected} hint="پاسخ مدیریتی، خلاصه و دسته‌بندی خودکار" onClick={() => setTab('ai')} />
         <StatusCard icon={DatabaseBackup} label="بکاپ خودکار" connected={ov?.backup.enabled} connectedText="فعال" disconnectedText="خاموش" hint={ov?.backup.nextRunAt ? `اجرای بعدی: ${new Date(ov.backup.nextRunAt).toLocaleString('fa-IR')}` : 'برنامه‌ریزی نشده'} onClick={() => setTab('backup')} />
+        <StatusCard icon={KeyRound} label="ورود با گوگل" connected={googleLoginEnabled} connectedText="فعال" disconnectedText="غیرفعال" hint="تنظیمات OAuth ورود کاربران با حساب گوگل" onClick={() => setTab('google-login')} />
       </div>
 
       <Tabs value={tab} onValueChange={setTab}>
@@ -114,6 +118,7 @@ export default function IntegrationsView({ user }: { user: SessionUserLike }) {
           <TabsTrigger value="sheets" className="gap-1.5"><FileSpreadsheet className="h-3.5 w-3.5" /> Google Sheets</TabsTrigger>
           <TabsTrigger value="telegram" className="gap-1.5"><Send className="h-3.5 w-3.5" /> تلگرام</TabsTrigger>
           <TabsTrigger value="ai" className="gap-1.5"><Sparkles className="h-3.5 w-3.5" /> هوش مصنوعی</TabsTrigger>
+          <TabsTrigger value="google-login" className="gap-1.5"><KeyRound className="h-3.5 w-3.5" /> ورود با گوگل</TabsTrigger>
           <TabsTrigger value="data" className="gap-1.5"><ArrowUpDown className="h-3.5 w-3.5" /> ورود و خروج داده</TabsTrigger>
           <TabsTrigger value="logs" className="gap-1.5"><ScrollText className="h-3.5 w-3.5" /> لاگ‌ها</TabsTrigger>
         </TabsList>
@@ -123,6 +128,7 @@ export default function IntegrationsView({ user }: { user: SessionUserLike }) {
         <TabsContent value="sheets" className="mt-4">{ov && <SheetsTab ov={ov} reload={reload} user={user} />}</TabsContent>
         <TabsContent value="telegram" className="mt-4">{ov && <TelegramTab ov={ov} reload={reload} />}</TabsContent>
         <TabsContent value="ai" className="mt-4">{ov && <AiTab ov={ov} reload={reload} />}</TabsContent>
+        <TabsContent value="google-login" className="mt-4"><GoogleLoginTab /></TabsContent>
         <TabsContent value="data" className="mt-4">{ov && <DataTab ov={ov} user={user} />}</TabsContent>
         <TabsContent value="logs" className="mt-4"><LogsTab /></TabsContent>
       </Tabs>
@@ -221,7 +227,7 @@ function DriveTab({ ov, reload, user }: { ov: Overview; reload: () => void; user
         {mode === 'oauth' && (
           <div className="space-y-3">
             <Guide title="راهنمای اتصال حساب شخصی گوگل">
-              <p>۱) باید Client ID و Client Secret گوگل تنظیم شده باشد (تب «ورود با گوگل» در پنل مدیریت داده‌ها یا متغیرهای محیطی).</p>
+              <p>۱) باید Client ID و Client Secret گوگل تنظیم شده باشد (تب «ورود با گوگل» در همین صفحه یا متغیرهای محیطی).</p>
               <p>۲) روی «اتصال حساب Google» بزنید و در صفحه گوگل حساب خود را انتخاب و به دو مجوز زیر اجازه بدهید:</p>
               <p className="pr-4">• دیدن ایمیل و نام (profile/email)</p>
               <p className="pr-4">• مدیریت فایل‌های ساخته‌شده توسط همین برنامه (drive.file — به کل Drive شما دسترسی ندارد)</p>
@@ -772,6 +778,120 @@ function TelegramTab({ ov, reload }: { ov: Overview; reload: () => void }) {
               />
             </Field>
           ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ═══════════════ ورود با گوگل ═══════════════
+// فاز انتقال تنظیمات — این بخش از «پنل مدیریت داده‌ها» به صفحه یکپارچه‌سازی‌ها منتقل شد
+// منطق پشت‌صحنه (API و مدل‌های Setting) دست‌نخورده باقی مانده است — فقط مکان UI تغییر کرده است
+
+type GoogleAuthConfig = { enabled: boolean; clientId: string; secretSet: boolean; redirectUri: string; source: 'env' | 'db' }
+
+function GoogleLoginTab() {
+  const { data, loading, reload } = useApiData<GoogleAuthConfig>('/api/admin/auth-google')
+  const [enabled, setEnabled] = useState(false)
+  const [clientId, setClientId] = useState('')
+  const [clientSecret, setClientSecret] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [dirty, setDirty] = useState(false)
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    if (data && !dirty) {
+      setEnabled(data.enabled)
+      setClientId(data.clientId)
+    }
+  }, [data, dirty])
+
+  const save = async () => {
+    setBusy(true)
+    try {
+      const payload: Record<string, unknown> = { enabled }
+      if (dirty && clientId !== data?.clientId) payload.clientId = clientId
+      if (clientSecret.trim()) payload.clientSecret = clientSecret.trim()
+      await apiFetch('/api/admin/auth-google', { method: 'PUT', body: JSON.stringify(payload) })
+      toast.success('تنظیمات ورود با گوگل ذخیره شد')
+      setClientSecret('')
+      setDirty(false)
+      reload()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'خطا در ذخیره تنظیمات')
+    } finally { setBusy(false) }
+  }
+
+  const copyRedirect = async () => {
+    if (!data?.redirectUri) return
+    try {
+      await navigator.clipboard.writeText(data.redirectUri)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch { toast.error('کپی ناموفق بود؛ آدرس را دستی کپی کنید') }
+  }
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <div className="rounded-xl border bg-card p-4 grid gap-4">
+        <div className="flex items-center gap-2 border-b pb-3">
+          <KeyRound className="h-4 w-4 text-emerald-700" aria-hidden />
+          <span className="text-sm font-bold">فعال‌سازی ورود با گوگل</span>
+        </div>
+        {loading ? (
+          <p className="text-sm text-muted-foreground">در حال بارگذاری…</p>
+        ) : (
+          <>
+            <label className="flex items-start gap-3 cursor-pointer">
+              <Switch checked={enabled} onCheckedChange={v => { setEnabled(v); setDirty(true) }} aria-label="ورود با گوگل" />
+              <span className="text-sm">
+                ورود کاربران با حساب گوگل
+                <span className="block text-[11px] text-muted-foreground mt-0.5">
+                  {enabled ? 'دکمه «ورود با گوگل» در صفحه ورود نمایش داده می‌شود.' : 'دکمه گوگل از صفحه ورود حذف می‌شود.'}
+                </span>
+              </span>
+            </label>
+
+            <Field label="Client ID" hint="از Google Cloud Console → Credentials → OAuth 2.0 Client ID">
+              <Input dir="ltr" value={clientId} onChange={e => { setClientId(e.target.value); setDirty(true) }} placeholder="xxxxxxxx.apps.googleusercontent.com" />
+            </Field>
+            <Field label="Client Secret" hint={data?.secretSet ? 'یک secret ثبت شده — برای تغییر مقدار جدید وارد کنید (خالی بماند تا تغییر نکند)' : 'Secret کلاینت OAuth گوگل'}>
+              <Input dir="ltr" type="password" value={clientSecret} onChange={e => setClientSecret(e.target.value)} placeholder={data?.secretSet ? '•••••••• (ثبت شده)' : ''} />
+            </Field>
+            <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-[11px] text-amber-900 leading-5">
+              URI بازگشت برای ثبت در گوگل (Authorized redirect URIs):
+              <div className="mt-1.5 flex items-center gap-2">
+                <code className="flex-1 min-w-0 rounded bg-white border px-2 py-1 text-[11px] overflow-x-auto" dir="ltr">{data?.redirectUri ?? '—'}</code>
+                <Button type="button" variant="outline" size="sm" className="h-7 shrink-0" onClick={copyRedirect}>{copied ? 'کپی شد' : 'کپی'}</Button>
+              </div>
+              {data?.source === 'env' && <p className="mt-2">شناسه و رمز از متغیرهای محیطی (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET) خوانده می‌شود و مقادیر پنل نادیده گرفته می‌شوند.</p>}
+            </div>
+            <div className="flex justify-end">
+              <Button onClick={save} disabled={busy || (!dirty && !clientSecret.trim())}>{busy ? 'در حال ذخیره…' : 'ذخیره تغییرات'}</Button>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="rounded-xl border bg-card p-4 grid gap-3 text-xs leading-6 text-muted-foreground">
+        <div className="flex items-center gap-2 border-b pb-3 text-sm font-bold text-stone-700">
+          <Globe className="h-4 w-4 text-emerald-700" aria-hidden />
+          راهنمای راه‌اندازی
+        </div>
+        <ol className="grid gap-2 list-decimal pr-5">
+          <li>در <span dir="ltr">console.cloud.google.com</span> یک پروژه بسازید و به «APIs & Services → Credentials» بروید.</li>
+          <li>«OAuth client ID» با نوع <span dir="ltr">Web application</span> بسازید و در بخش Authorized redirect URIs آدرس کپی‌شده بالا را ثبت کنید.</li>
+          <li>Client ID و Client Secret را در همین فرم وارد و ذخیره کنید (یا به‌جای آن متغیرهای محیطی <span dir="ltr">GOOGLE_CLIENT_ID</span> / <span dir="ltr">GOOGLE_CLIENT_SECRET</span> را تنظیم کنید).</li>
+          <li>کلید «ورود کاربران با حساب گوگل» را روشن کنید؛ دکمه گوگل فوراً در صفحه ورود ظاهر می‌شود.</li>
+        </ol>
+        <div className="rounded-lg bg-stone-50 border p-3 leading-6">
+          <span className="font-bold text-stone-700">کاربران جدید گوگل:</span>{' '}
+          با اولین ورود، حسابی با نقش پیش‌فرض «کاربر آنلاین» ساخته می‌شود که فقط داشبورد، فروشگاه و سفارش‌ها را می‌بیند؛
+          مدیر می‌تواند از تب «کاربران و نقش‌ها» نقش آن‌ها را تغییر دهد. ورود با شماره موبایل برای این حساب‌ها غیرفعال است (فقط ورود با گوگل).
+        </div>
+        <div className="rounded-lg bg-stone-50 border p-3 leading-6">
+          <span className="font-bold text-stone-700">خروج از حساب:</span>{' '}
+          روی آواتار در هدر → «خروج از حساب».
         </div>
       </div>
     </div>
